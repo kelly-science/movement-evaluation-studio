@@ -852,8 +852,38 @@ body.joint-mode .frame-buttons button{min-width:0}
 .joint-animation-note{font-size:10px;line-height:1.35;color:#b8cddd}
 .joint-animation-error{font-size:10px;color:#ffd1c4;line-height:1.4;margin:7px 0 0}
 @media(max-width:750px){#jointAnimationInset{max-width:320px}}
+
+/* Kinetica v59 — guided Exercise Evaluation. The four criteria are fixed per plane. */
+body.evaluation-mode .gallery-group [data-gallery-add]{display:none!important}
+body.evaluation-mode #viewMenuWrap{display:block}
+body.evaluation-mode #frameCategory{cursor:default;opacity:.88}
+body.evaluation-mode #toolGrid [data-tool="joint"],
+body.evaluation-mode #toolGrid [data-tool="bone"],
+body.evaluation-mode #toolGrid [data-tool="muscle"],
+body.evaluation-mode #toolGrid [data-tool="arrow"],
+body.evaluation-mode #toolGrid [data-tool="rom"]{display:none!important}
+body.evaluation-mode[data-eval-tool="joint"] #toolGrid [data-tool="joint"],
+body.evaluation-mode[data-eval-tool="bone"] #toolGrid [data-tool="bone"],
+body.evaluation-mode[data-eval-tool="muscle"] #toolGrid [data-tool="muscle"],
+body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{display:grid!important}
+.eval-slot-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.eval-slot{width:100%;min-width:0;position:relative}
+.eval-slot-main{display:flex;flex-direction:column;width:100%;min-height:116px;padding:0;border:1.5px dashed #7c8999;border-radius:12px;background:#343d48;color:#e4edf6;overflow:hidden;text-align:left;transition:border-color .12s,background .12s}
+.eval-slot-main:hover{border-color:#b6d4ee;background:#3c4957}
+.eval-slot-main.is-active{border:2px solid #a6caf3;background:#42546a;box-shadow:0 0 0 2px #85baf426}
+.eval-slot-media{min-height:77px;height:96px;width:100%;background:#1d252f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden}
+.eval-slot-media img{display:block;max-width:100%;height:100%;object-fit:contain;width:100%}
+.eval-slot-plus{font-size:24px;font-weight:450;line-height:1;color:#cfe7fb}
+.eval-slot-media small{font-size:9px;color:#aabed2}
+.eval-slot-footer{min-height:41px;width:100%;padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:7px;background:#38424e;font-size:11px;font-weight:680;line-height:1.25}
+.eval-slot-footer span:first-child{min-width:0;overflow-wrap:anywhere}
+.eval-slot-status{font-size:9px;letter-spacing:.03em;white-space:nowrap;color:#b0c3d4;flex:none}
+.eval-slot-edit{position:absolute;top:6px;right:6px;z-index:2;min-height:29px;min-width:29px;border:1px solid #b5d6f389;border-radius:8px;background:#263b51e8;color:#f0f8ff;display:grid;place-items:center;padding:4px}
+.eval-slot-edit svg{width:17px;height:17px;pointer-events:none}
+.eval-slot-main:focus-visible,.eval-slot-edit:focus-visible{outline:2px solid #a8d6ff;outline-offset:2px}
+@media(max-width:750px){body.evaluation-mode .plane-gallery{display:block}body.evaluation-mode .eval-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.evaluation-mode .eval-slot-media{height:76px;min-height:76px}body.evaluation-mode .eval-slot-footer{padding:8px 7px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v58-joint-actions-reference-inset">
+<meta name="kinetica-release" content="v59-exercise-evaluation-guided-slots">
 </head>
 <body>
 <div class="device">
@@ -895,6 +925,7 @@ body.joint-mode .frame-buttons button{min-width:0}
             <button type="button" class="menu-action project-type-trigger" id="projectTypeTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="projectTypeSubmenu">Project Type <span class="submenu-caret" aria-hidden="true">›</span></button>
             <div class="project-type-submenu" id="projectTypeSubmenu" role="group" aria-label="Choose project type" hidden>
               <button type="button" class="menu-action" data-project-type="movement" role="menuitemradio" aria-checked="true">Movement Eval <span>✓</span></button>
+              <button type="button" class="menu-action" data-project-type="evaluation" role="menuitemradio" aria-checked="false">Exercise Evaluation <span> </span></button>
               <button type="button" class="menu-action" data-project-type="rom" role="menuitemradio" aria-checked="false">ROM Lab <span> </span></button>
               <button type="button" class="menu-action" data-project-type="joint" role="menuitemradio" aria-checked="false">Joint Actions <span> </span></button>
             </div>
@@ -1171,6 +1202,17 @@ const $=id=>document.getElementById(id), canvas=$('canvas'),ctx=canvas.getContex
 const colors=['#fc8c86','#fac46d','#93da79','#68c8f0','#c5a0fb','#ee89c2','#86ded0','#f9a86a'];
 const viewNames=['FRONTAL','SAGITTAL'];
 const frameCategories=['ROM','Muscles','Skeletal','Joints','Movement','Other'];
+const evaluationCriteria=Object.freeze([
+ {key:'joints',label:'Synovial Joints',category:'Joints',tool:'joint'},
+ {key:'bones',label:'Bones',category:'Skeletal',tool:'bone'},
+ {key:'muscles',label:'Muscles',category:'Muscles',tool:'muscle'},
+ {key:'movement',label:'Movement Types',category:'Movement',tool:'arrow'}
+]);
+const evalSlotKey=(plane,key)=>viewNames[plane].toLowerCase()+'-'+key;
+const evaluationDefinition=v=>evaluationCriteria.find(d=>v&&v.evalKey===evalSlotKey(v.plane,d.key));
+const evaluationToolFor=v=>evaluationDefinition(v)?.tool||'select';
+const evaluationAllowedTool=(v,t)=>['select','text','blur','skeleton','mannequin',evaluationToolFor(v)].includes(t);
+
 let documentCounter=0;
 const newDocId=()=>`frame_${Date.now().toString(36)}_${(++documentCounter).toString(36)}_${Math.random().toString(36).slice(2,7)}`;
 // Kinetica v32: exact six synovial joint classes from the classroom lecture.
@@ -1320,6 +1362,7 @@ const jointExercises=[
 const jointKeys=new Set(jointExercises.map(item=>item.key));
 let projectType='movement';
 let movementTitle='Untitled Exercise';
+let evaluationTitle='Exercise Evaluation';
 // ROM phones start in the full-width measurement gallery. This is presentation
 // state only; returning to the gallery never discards annotations or a capture.
 let romPhonePage='gallery';
@@ -1414,7 +1457,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&smartPending){smart
 function romDocument(def){const v=makeView(0,'ROM',def.label);v.romKey=def.key;return v}
 function ensureROMDocuments(){for(const def of romDefinitions)if(!views.some(v=>v.romKey===def.key))views.push(romDocument(def))}
 function isROMView(v){return !!v.romKey}
-function movementViews(){return views.filter(v=>!isROMView(v)&&!v.jointKey)}
+function movementViews(){return views.filter(v=>!isROMView(v)&&!v.jointKey&&!v.evalKey)}
+function evaluationViewFor(plane,key){return views.find(v=>v.evalKey===evalSlotKey(plane,key))}
+function evaluationViews(){return views.filter(v=>!!evaluationDefinition(v))}
+function submissionViews(){return projectType==='evaluation'?evaluationViews():movementViews()}
+function ensureEvaluationDocuments(){for(let plane=0;plane<2;plane++)for(const d of evaluationCriteria){
+ const key=evalSlotKey(plane,d.key);
+ if(!views.some(v=>v.evalKey===key)){
+  const v=makeView(plane,d.category,d.label);v.evalKey=key;views.push(v);
+ }
+}}
+
 function jointDocument(def){const v=makeView(0,'Joints',def.name);v.jointKey=def.key;return v}
 function ensureJointDocuments(){for(const def of jointExercises)if(!views.some(v=>v.jointKey===def.key))views.push(jointDocument(def))}
 function jointViewFor(key){return views.find(v=>v.jointKey===key)}
@@ -1465,20 +1518,28 @@ function romSlotAnnotated(v){return !!(v?.frameSrc&&v.annotations.length)}
 function updateModeUI(){
  document.body.classList.toggle('rom-mode',projectType==='rom');
  document.body.classList.toggle('joint-mode',projectType==='joint');
+ document.body.classList.toggle('evaluation-mode',projectType==='evaluation');
+ document.body.dataset.evalTool=projectType==='evaluation'?evaluationToolFor(current()):'';
+ $('frameCategory').disabled=projectType==='evaluation';
+ for(const opt of $('frameCategory').options){
+  const names=projectType==='evaluation'?{Joints:'Synovial Joints',Skeletal:'Bones',Movement:'Movement Types'}:{};
+  opt.textContent=names[opt.value]||opt.value;
+ }
  syncROMPhonePage();
  $('romGallery').hidden=projectType!=='rom';
  $('jointGallery').hidden=projectType!=='joint';
  $('jointProgress').hidden=projectType!=='joint';
- $('galleryHeadingText').textContent=projectType==='rom'?'ROM Measurements':projectType==='joint'?'Joint Actions':'Plane Gallery';
+ $('galleryHeadingText').textContent=projectType==='rom'?'ROM Measurements':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Plane Gallery';
  document.querySelectorAll('[data-project-type]').forEach(b=>{const on=b.dataset.projectType===projectType;b.setAttribute('aria-checked',String(on));b.lastElementChild.textContent=on?'✓':''});
- document.querySelectorAll('[data-plane-menu]').forEach(b=>b.classList.toggle('hidden',projectType!=='movement'));
+ document.querySelectorAll('[data-plane-menu]').forEach(b=>b.classList.toggle('hidden',!['movement','evaluation'].includes(projectType)));
  $('menuExportPoster').firstChild.textContent=projectType==='rom'?'Export ROM Lab Submission ':projectType==='joint'?'Export Joint Actions Submission ':'Export Complete Submission ';
  $('menuExportPlane').textContent=projectType==='rom'?'Export Current Measurement (PNG)':projectType==='joint'?'Export Current Exercise (PNG)':'Export Current Plane (PNG)';
  document.querySelector('#videoControls .frame-note').textContent=projectType==='joint'?'Step through the exercise clip to find the peak position. Exact steps follow the clip’s frame rate.':'Frame stepping is approximately ±1/120 second; the exact displayed frame depends on the video.';
 }
 function setProjectType(next,quiet=false){
- if(!['rom','movement','joint'].includes(next)||next===projectType)return;
+ if(!['rom','movement','joint','evaluation'].includes(next)||next===projectType)return;
  if(projectType==='movement')movementTitle=$('exercise').value||'Untitled Exercise';
+ if(projectType==='evaluation')evaluationTitle=$('exercise').value||'Exercise Evaluation';
  projectType=next;privacyPreview=false;romPhonePage='gallery';
  if(next==='rom'&&history.state?.[ROM_HISTORY_KEY]==='editor'){try{history.replaceState({...history.state,[ROM_HISTORY_KEY]:'gallery'},'')}catch(e){}}
  let index=0;
@@ -1488,6 +1549,9 @@ function setProjectType(next,quiet=false){
  }else if(next==='joint'){
   ensureJointDocuments();$('exercise').value='Joint Actions';$('exercise').readOnly=true;
   index=views.findIndex(v=>v.jointKey===jointExercises[0].key);
+ }else if(next==='evaluation'){
+  ensureEvaluationDocuments();$('exercise').value=evaluationTitle||'Exercise Evaluation';$('exercise').readOnly=false;
+  index=views.findIndex(v=>v.evalKey===evalSlotKey(0,evaluationCriteria[0].key));
  }else{
   $('exercise').value=movementTitle||'Untitled Exercise';$('exercise').readOnly=false;
   index=views.findIndex(v=>!v.romKey&&!v.jointKey&&v.frameSrc);
@@ -1496,7 +1560,7 @@ function setProjectType(next,quiet=false){
  }
  updateModeUI();switchDocument(index);setTool(next==='rom'?'rom':next==='joint'?'joint':'select');
  updateDocumentTitle();updateGallery();queueAutosave(true);
- if(!quiet)toast(next==='rom'?'ROM Lab workspace opened.':next==='joint'?'Joint Actions workspace opened.':'Movement Evaluation workspace opened.');
+ if(!quiet)toast(next==='rom'?'ROM Lab workspace opened.':next==='joint'?'Joint Actions workspace opened.':next==='evaluation'?'Exercise Evaluation workspace opened.':'Movement Evaluation workspace opened.');
 }
 function renderROMGallery(){
  if(projectType!=='rom')return;
@@ -2006,11 +2070,18 @@ function switchDocument(index){
  if(index<0||index>=views.length)return;
  if(inlineLabel)finishInlineLabel(inlineLabelInput.value.trim()?'save':'cancel');
  active=index;privacyPreview=false;mannequinMode='locked';skeletonMoveArmed=false;closeMannequinMenu();
+ if(projectType==='evaluation'){
+  const criterion=evaluationDefinition(current());
+  if(criterion){document.body.dataset.evalTool=criterion.tool;if(!evaluationAllowedTool(current(),tool)){
+   tool=criterion.tool;
+   document.querySelectorAll('[data-tool]').forEach(b=>{const on=b.dataset.tool===tool;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
+  }}
+ }
  selected=-1;draft=null;smartPending=null;romDraft=null;romPointActive=0;romReposition=false;drag=null;
  document.querySelectorAll('[data-plane]').forEach(b=>{const yes=Number(b.dataset.plane)===current().plane;b.classList.toggle('active',yes);b.setAttribute('aria-pressed',String(yes))});
  populateInspector();syncCanvas();updateFrameProperties();updateUI();draw();
 }
-function switchPlane(plane){const index=views.findIndex(v=>v.plane===plane&&v.frameSrc);const empty=views.findIndex(v=>v.plane===plane);switchDocument(index>=0?index:empty)}
+function switchPlane(plane){if(projectType==='evaluation'){const v=evaluationViews().find(v=>v.plane===plane&&v.frameSrc)||evaluationViewFor(plane,evaluationCriteria[0].key);if(v){switchDocument(views.indexOf(v));setTool(evaluationToolFor(v))}return}const index=views.findIndex(v=>v.plane===plane&&v.frameSrc);const empty=views.findIndex(v=>v.plane===plane);switchDocument(index>=0?index:empty)}
 function syncCanvas(){const v=current(),source=visibleSource(v);$('empty').classList.toggle('hidden',!!source);$('pictureFrame').classList.toggle('hidden',!source);$('stage').classList.toggle('empty-screen',!source);const{w,h}=sourceSize(v);$('pictureFrame').style.setProperty('--aspect',String(w/h));requestAnimationFrame(resizeCanvas)}
 function resizeCanvas(){const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const dpr=Math.min(2,devicePixelRatio||1);const w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}positionInlineLabel();draw()}
 function normalized(e){const r=canvas.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height)}}
@@ -3230,6 +3301,7 @@ function setTool(t){
  if(inlineLabel)finishInlineLabel(inlineLabelInput.value.trim()?'save':'cancel');
  if(projectType==='rom'&&!['select','text','rom','blur','mannequin'].includes(t))t='rom';
  if(projectType==='joint'&&!['select','joint','rom','text','arrow'].includes(t))t='joint';
+ if(projectType==='evaluation'&&!evaluationAllowedTool(current(),t))t=evaluationToolFor(current());
  rememberCreationFields();
  mannequinMode='locked';closeMannequinMenu();
  skeletonMoveArmed=false;tool=t;selected=-1;draft=null;smartPending=null;romReposition=false;romDraft=null;romPointActive=0;
@@ -3345,15 +3417,16 @@ function inferredJointRegion(a){
  // Prior projects may have stored this classification explicitly.
  return a.region==='upper'||a.region==='lower'?a.region:null;
 }
-function updateUI(){const v=current(),s=v.source,canAnnotate=!!v.frameSrc&&!v.preview;const source=visibleSource(v);$('screenTitle').textContent=(projectType==='rom'||projectType==='joint')?(v.name||'MEASUREMENT')+' · '+(v.preview?'VIDEO PREVIEW':v.frameSrc?'CAPTURED':'NO FRAME'):viewNames[v.plane]+' PLANE · '+(v.preview?'VIDEO PREVIEW':v.frameLabel||'NO FRAME');$('screenTag').textContent=v.preview?'VIDEO':v.frameSrc?'CAPTURED':'STANDBY';$('sourceStatus').textContent=v.preview?'Scrub to the peak position and choose USE THIS FRAME.':v.frameSrc?(projectType==='joint'?'Label synovial joints, add movement arrows or text labels, and measure ROM when needed.':'Frame captured. Add joint types, trace bones/muscles and draw movement arrows.'):(projectType==='joint'?'Choose an exercise from the gallery to scrub its animation.':'No '+viewNames[v.plane].toLowerCase()+' frame captured yet. Upload a screenshot or video.');
+function updateUI(){const v=current(),s=v.source,canAnnotate=!!v.frameSrc&&!v.preview;const source=visibleSource(v);$('screenTitle').textContent=(projectType==='rom'||projectType==='joint'||projectType==='evaluation')?(v.name||'MEASUREMENT')+' · '+(v.preview?'VIDEO PREVIEW':v.frameSrc?'CAPTURED':'NO FRAME'):viewNames[v.plane]+' PLANE · '+(v.preview?'VIDEO PREVIEW':v.frameLabel||'NO FRAME');$('screenTag').textContent=v.preview?'VIDEO':v.frameSrc?'CAPTURED':'STANDBY';if(projectType==='evaluation')document.body.dataset.evalTool=evaluationToolFor(v);
+$('sourceStatus').textContent=projectType==='evaluation'&&!v.frameSrc&&!v.preview?'Upload a frame for '+(evaluationDefinition(v)?.label||'this criterion')+'.':v.preview?'Scrub to the peak position and choose USE THIS FRAME.':v.frameSrc?(projectType==='joint'?'Label synovial joints, add movement arrows or text labels, and measure ROM when needed.':'Frame captured. Add joint types, trace bones/muscles and draw movement arrows.'):(projectType==='joint'?'Choose an exercise from the gallery to scrub its animation.':'No '+viewNames[v.plane].toLowerCase()+' frame captured yet. Upload a screenshot or video.');
 $('captureBtn').disabled=!v.preview||!s||!s.ready||s.seeking||s.video.seeking;
 $('videoControls').classList.toggle('hidden',!(s&&v.preview));$('cancelFrameBtn').classList.toggle('hidden',!(v.preview&&v.frameSrc));if(s){$('timeline').max=String(s.duration||1);$('timeline').value=String(s.video.currentTime||0);$('timeNow').textContent=time(s.video.currentTime);$('timeEnd').textContent=time(s.duration)}
 $('overlayNotice').classList.toggle('hidden',!v.preview);$('overlayNotice').textContent=v.preview?'VIDEO PREVIEW · CAPTURE FRAME BEFORE ANNOTATING':'';
 updateGallery();
-$('clearBtn').disabled=!v.annotations.length;$('deleteBtn').disabled=selected<0;$('undoBtn').disabled=!undo.length;$('redoBtn').disabled=!redo.length;$('menuExportPlane').disabled=!v.frameSrc;$('menuExportPoster').disabled=projectType==='rom'?!views.some(z=>z.romKey&&romSlotComplete(z)):projectType==='joint'?!views.some(z=>z.jointKey&&z.frameSrc):!movementViews().some(z=>z.frameSrc);
+$('clearBtn').disabled=!v.annotations.length;$('deleteBtn').disabled=selected<0;$('undoBtn').disabled=!undo.length;$('redoBtn').disabled=!redo.length;$('menuExportPlane').disabled=!v.frameSrc;$('menuExportPoster').disabled=projectType==='rom'?!views.some(z=>z.romKey&&romSlotComplete(z)):projectType==='joint'?!views.some(z=>z.jointKey&&z.frameSrc):!submissionViews().some(z=>z.frameSrc);
 const list=$('annotationList');list.replaceChildren();if(v.annotations.length===0){const p=document.createElement('p');p.className='hint';p.textContent='No annotations yet.';list.appendChild(p)}v.annotations.forEach((a,i)=>{const b=document.createElement('button');b.className='annotation-chip'+(selected===i?' active':'');const dot=document.createElement('span');dot.className='led on';dot.style.color=a.color;const label=document.createElement('span');label.className='name';label.textContent=a.type==='blur'?'Blur':a.type==='skeleton'?'Manual skeleton':a.type==='mannequin'?'Mannequin':a.label+(a.type==='joint'?' · '+a.jointType:'');const typ=document.createElement('small');typ.textContent=a.type.toUpperCase();b.append(dot,label,typ);b.onclick=()=>{rememberCreationFields();if(annotationsDialog.open)closeAnnotations();if(a.type==='mannequin'){toggleMannequinMenu();return}chooseSelected(i)};list.appendChild(b)});
 syncMenuActions();
-syncMannequinToolbar();syncPrivacyEye();$('canvasHelp').textContent=canAnnotate?help[tool]:v.preview?'Select USE THIS FRAME to freeze the video before drawing.':'Choose a photo or video for the active plane.';updateROMInspector();syncJointAnimationInset();queueAutosave()}
+syncMannequinToolbar();syncPrivacyEye();$('canvasHelp').textContent=projectType==='evaluation'&&!canAnnotate&&!v.preview?'Choose a photo or video for the '+(evaluationDefinition(v)?.label||'selected')+' slot.':canAnnotate?help[tool]:v.preview?'Select USE THIS FRAME to freeze the video before drawing.':'Choose a photo or video for the active plane.';updateROMInspector();syncJointAnimationInset();queueAutosave()}
 // Cache a privacy-safe gallery thumbnail when the photo has blur regions.
 // Raw captured frames remain in editable projects, but previews match the export.
 function privacyThumbnail(v){
@@ -3374,7 +3447,7 @@ function canvasBlob(c,type='image/png',quality=.93){return new Promise((ok,no)=>
 
 // Combined submission export: each saved frame stays independent and is placed under its plane.
 function board(page=0){
- const limit=8, frontal=movementViews().filter(v=>v.plane===0&&v.frameImg),sagittal=movementViews().filter(v=>v.plane===1&&v.frameImg);
+ const limit=8, frontal=submissionViews().filter(v=>v.plane===0&&v.frameImg),sagittal=submissionViews().filter(v=>v.plane===1&&v.frameImg);
  const columns=[frontal.slice(page*limit,(page+1)*limit),sagittal.slice(page*limit,(page+1)*limit)];
  const all=allAnnotations(),muscles=new Map();
  all.filter(a=>a.type==='muscle').forEach(a=>{if(!muscles.has((a.label||'').toLowerCase()))muscles.set((a.label||'').toLowerCase(),a)});
@@ -3384,7 +3457,7 @@ function board(page=0){
  const keyHeight=showKey?160+keyRows*43:0,H=head+rows*cardH+keyHeight+55;
  const c=document.createElement('canvas');c.width=W;c.height=H;const q=c.getContext('2d');
  q.fillStyle='#f4f6f7';q.fillRect(0,0,W,H);q.fillStyle='#242c35';q.fillRect(0,0,W,156);
- q.font='bold 66px system-ui';q.fillStyle='#e4efe4';q.fillText('MOVEMENT EVALUATION',margin,83);
+ q.font='bold 66px system-ui';q.fillStyle='#e4efe4';q.fillText(projectType==='evaluation'?'EXERCISE EVALUATION':'MOVEMENT EVALUATION',margin,83);
  q.fillStyle='#cad5d9';q.font='25px system-ui';q.fillText(($('exercise').value.trim()||'Untitled Exercise').slice(0,76)+'  ·  '+($('student').value.trim()||'Anatomy Lab').slice(0,70),margin,128);
  for(let p=0;p<2;p++){
   const x=margin+p*(pw+gap);q.fillStyle='#333e4a';q.fillRect(x,169,pw,43);
@@ -3492,8 +3565,8 @@ function jointBoard(page=0){
  });return canvas;
 }
 
-function exportPageCount(){const counts=[0,1].map(p=>movementViews().filter(v=>v.plane===p&&v.frameImg).length);return Math.max(1,Math.ceil(Math.max(...counts)/8))}
-function serializeProject(){return{schema:'movement-evaluation-studio',version:2,projectType,privacyMode,romEnabledKeys:romDefinitions.filter(def=>isROMEnabled(def.key)).map(def=>def.key),movementTitle,exercise:$('exercise').value,student:$('student').value,activeId:current().uid,views:views.map(v=>({uid:v.uid,romKey:v.romKey||null,jointKey:v.jointKey||null,plane:viewNames[v.plane],category:v.category||'Other',name:v.name||'',frameSrc:v.frameSrc,frameLabel:v.frameLabel,cropBaseSrc:v.cropBaseSrc,cropBounds:v.cropBounds,annotations:v.annotations}))}}
+function exportPageCount(){const counts=[0,1].map(p=>submissionViews().filter(v=>v.plane===p&&v.frameImg).length);return Math.max(1,Math.ceil(Math.max(...counts)/8))}
+function serializeProject(){return{schema:'movement-evaluation-studio',version:2,projectType,privacyMode,romEnabledKeys:romDefinitions.filter(def=>isROMEnabled(def.key)).map(def=>def.key),movementTitle:projectType==='movement'?$('exercise').value:movementTitle,evaluationTitle:projectType==='evaluation'?$('exercise').value:evaluationTitle,exercise:$('exercise').value,student:$('student').value,activeId:current().uid,views:views.map(v=>({uid:v.uid,romKey:v.romKey||null,jointKey:v.jointKey||null,evalKey:v.evalKey||null,plane:viewNames[v.plane],category:v.category||'Other',name:v.name||'',frameSrc:v.frameSrc,frameLabel:v.frameLabel,cropBaseSrc:v.cropBaseSrc,cropBounds:v.cropBounds,annotations:v.annotations}))}}
 function saveProject(){openSaveCenterForBackup()}
 function hydrateProject(d){
  if(d?.schema!=='movement-evaluation-studio'||![1,2].includes(d.version)||!Array.isArray(d.views))throw Error('Not a Movement Evaluation project');
@@ -3502,6 +3575,8 @@ function hydrateProject(d){
   const plane=(src.plane==='SAGITTAL'||src.plane===1||src.plane==='Sagittal')?1:0;
   const category=frameCategories.includes(src.category)?src.category:'Other';
   const v=makeView(plane,category,String(src.name||'').slice(0,75));v.uid=String(src.uid||newDocId());if(romDefinitions.some(def=>def.key===src.romKey))v.romKey=src.romKey;if(jointKeys.has(src.jointKey))v.jointKey=src.jointKey;
+  const matching=evaluationCriteria.find(d=>src.evalKey===evalSlotKey(plane,d.key));
+  if(matching){v.evalKey=src.evalKey;v.category=matching.category;v.name=matching.label}
   v.annotations=Array.isArray(src.annotations)?src.annotations.map(a=>a?.type==='joint'?{...a,jointType:canonicalSynovialType(a.jointType)}:a):[];
   v.frameLabel=String(src.frameLabel||'Captured frame');
   if(typeof src.cropBaseSrc==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(src.cropBaseSrc))v.cropBaseSrc=src.cropBaseSrc;
@@ -3509,12 +3584,12 @@ function hydrateProject(d){
   if(src.frameSrc&&/^data:image\/(jpeg|png|webp);base64,/i.test(src.frameSrc))addImageToView(v,src.frameSrc,v.frameLabel);
   return v;
  });
- for(let plane=0;plane<2;plane++)if(!views.some(v=>v.plane===plane&&!v.romKey&&!v.jointKey))views.push(makeView(plane));
+ for(let plane=0;plane<2;plane++)if(!views.some(v=>v.plane===plane&&!v.romKey&&!v.jointKey&&!v.evalKey))views.push(makeView(plane));
  if(!views.length)views=[makeView(0),makeView(1)];
  setEnabledROMKeys(d.romEnabledKeys);
- romPhonePage='gallery';privacyMode=d.privacyMode===true;privacyPreview=false;projectType=['rom','joint'].includes(d.projectType)?d.projectType:'movement';movementTitle=String(d.movementTitle||(projectType==='movement'?d.exercise:'Untitled Exercise')||'Untitled Exercise');if(projectType==='rom')ensureROMDocuments();if(projectType==='joint')ensureJointDocuments();$('exercise').value=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':String(d.exercise||'Untitled Exercise');$('exercise').readOnly=projectType!=='movement';$('student').value=String(d.student||'');updateModeUI();refreshROMSelections();updateDocumentTitle();
+ romPhonePage='gallery';privacyMode=d.privacyMode===true;privacyPreview=false;projectType=['rom','joint','evaluation'].includes(d.projectType)?d.projectType:'movement';movementTitle=String(d.movementTitle||(projectType==='movement'?d.exercise:'Untitled Exercise')||'Untitled Exercise');evaluationTitle=String(d.evaluationTitle||(projectType==='evaluation'?d.exercise:'Exercise Evaluation')||'Exercise Evaluation');if(projectType==='rom')ensureROMDocuments();if(projectType==='joint')ensureJointDocuments();if(projectType==='evaluation')ensureEvaluationDocuments();$('exercise').value=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?evaluationTitle:String(d.exercise||'Untitled Exercise');$('exercise').readOnly=!['movement','evaluation'].includes(projectType);$('student').value=String(d.student||'');updateModeUI();refreshROMSelections();updateDocumentTitle();
  selected=-1;undo=[];redo=[];draft=null;drag=null;romDraft=null;
- const wanted=views.findIndex(v=>v.uid===d.activeId);const fallback=projectType==='rom'?firstEnabledROMIndex(true):projectType==='joint'?views.findIndex(v=>v.jointKey===jointExercises[0].key):views.findIndex(v=>!v.romKey&&!v.jointKey);const wantedAllowed=wanted>=0&&(projectType==='rom'?!!views[wanted].romKey&&isROMEnabled(views[wanted].romKey):projectType==='joint'?!!views[wanted].jointKey:!views[wanted].romKey&&!views[wanted].jointKey);switchDocument(wantedAllowed?wanted:fallback>=0?fallback:0);setTool(projectType==='rom'?'rom':projectType==='joint'?'joint':'select');
+ const wanted=views.findIndex(v=>v.uid===d.activeId);const fallback=projectType==='rom'?firstEnabledROMIndex(true):projectType==='joint'?views.findIndex(v=>v.jointKey===jointExercises[0].key):projectType==='evaluation'?views.findIndex(v=>v.evalKey===evalSlotKey(0,evaluationCriteria[0].key)):views.findIndex(v=>!v.romKey&&!v.jointKey&&!v.evalKey);const wantedAllowed=wanted>=0&&(projectType==='rom'?!!views[wanted].romKey&&isROMEnabled(views[wanted].romKey):projectType==='joint'?!!views[wanted].jointKey:projectType==='evaluation'?!!evaluationDefinition(views[wanted]):!views[wanted].romKey&&!views[wanted].jointKey&&!views[wanted].evalKey);switchDocument(wantedAllowed?wanted:fallback>=0?fallback:0);setTool(projectType==='rom'?'rom':projectType==='joint'?'joint':'select');
 }
 function openProject(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!confirm('Open project and replace the current work? Your current project is autosaved locally, but please download a backup first if needed.'))return;hydrateProject(d);queueAutosave(true);toast('Project restored with '+views.filter(v=>v.frameSrc).length+' frame(s).')}catch(e){console.error(e);toast('Could not open project: '+e.message)}};r.onerror=()=>toast('File could not be read');r.readAsText(file)}
 
@@ -3688,11 +3763,11 @@ async function openSaveCenterForImages(currentOnly,refresh=false,format='image')
    const count=jointPageCount();if(!jointCompletedDocs().length)throw Error('Capture at least one exercise frame before exporting.');
    for(let i=0;i<count;i++)plan.push({name:'Joint-Actions'+(privacyMode?'-mannequin':'')+(count>1?'-page-'+(i+1):'')+'.png',render:()=>jointBoard(i)});
   }else{
-   const count=exportPageCount();if(!movementViews().some(v=>v.frameImg))throw Error('Capture a frame before exporting.');
+   const count=exportPageCount();if(!submissionViews().some(v=>v.frameImg))throw Error('Capture a frame before exporting.');
    for(let i=0;i<count;i++)plan.push({name:safeName()+'-exercise-evaluation'+(privacyMode?'-mannequin':'')+(count>1?'-page-'+(i+1):'')+'.png',render:()=>board(i)});
   }
   if(privacyMode&&!onlyValues){
-   const included=currentOnly?[current()]:projectType==='rom'?romCompleteDocs().map(d=>d.v):projectType==='joint'?jointCompletedDocs().map(d=>d.v):movementViews().filter(v=>v.frameImg);
+   const included=currentOnly?[current()]:projectType==='rom'?romCompleteDocs().map(d=>d.v):projectType==='joint'?jointCompletedDocs().map(d=>d.v):submissionViews().filter(v=>v.frameImg);
    const missing=included.filter(v=>!hasPrivacyPose(v));
    if(missing.length)throw Error('Add a Mannequin or Wireframe Skeleton to '+missing.length+' included frame'+(missing.length===1?'':'s')+' before exporting with Mannequin Mode. No original photos were exported.');
   }
@@ -4042,8 +4117,11 @@ document.querySelectorAll('[data-click]').forEach(button=>button.addEventListene
   $(button.dataset.click).click();
 }));
 document.querySelectorAll('[data-plane-menu]').forEach(button=>button.addEventListener('click',()=>{
-  if(projectType!=='movement')return;
-  switchPlane(Number(button.dataset.planeMenu));
+  if(!['movement','evaluation'].includes(projectType))return;
+  if(projectType==='evaluation'){
+   const plane=Number(button.dataset.planeMenu),v=evaluationViewFor(plane,evaluationCriteria[0].key);
+   if(v){switchDocument(views.indexOf(v));setTool(evaluationToolFor(v))}
+  }else switchPlane(Number(button.dataset.planeMenu));
   closeMenus();
 }));
 document.addEventListener('pointerdown',event=>{if(!event.target.closest('.menu-bar')&&!projectSubmenu.contains(event.target)&&!romSelectSubmenu.contains(event.target)&&!exportFormatSubmenu.contains(event.target))closeMenus()});
@@ -4071,10 +4149,10 @@ function syncMenuActions(){
 $('menuNew').addEventListener('click',()=>{
  closeMenus();const hasWork=views.some(v=>v.frameSrc||v.source||v.annotations.length)||$('exercise').value.trim()!=='Untitled Exercise'||$('student').value.trim();
  if(hasWork&&!confirm('Start a new project? The current project will be replaced in local autosave. Download a project backup first if you need to keep it.'))return;
- privacyMode=false;privacyPreview=false;romPhonePage='gallery';if(history.state?.[ROM_HISTORY_KEY]==='editor'){try{history.replaceState({...history.state,[ROM_HISTORY_KEY]:'gallery'},'')}catch(e){}}views.forEach(disposeSource);views=[makeView(0),makeView(1)];setEnabledROMKeys();if(projectType==='rom')ensureROMDocuments();if(projectType==='joint')ensureJointDocuments();
- $('exercise').value=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':'Untitled Exercise';movementTitle='Untitled Exercise';$('student').value='';updateDocumentTitle();
+ privacyMode=false;privacyPreview=false;romPhonePage='gallery';if(history.state?.[ROM_HISTORY_KEY]==='editor'){try{history.replaceState({...history.state,[ROM_HISTORY_KEY]:'gallery'},'')}catch(e){}}views.forEach(disposeSource);views=[makeView(0),makeView(1)];setEnabledROMKeys();if(projectType==='rom')ensureROMDocuments();if(projectType==='joint')ensureJointDocuments();if(projectType==='evaluation')ensureEvaluationDocuments();
+ $('exercise').value=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Untitled Exercise';movementTitle='Untitled Exercise';evaluationTitle='Exercise Evaluation';$('student').value='';updateDocumentTitle();
  undo=[];redo=[];selected=-1;draft=null;drag=null;romDraft=null;romReposition=false;
- updateModeUI();refreshROMSelections();const first=projectType==='rom'?firstEnabledROMIndex(false):projectType==='joint'?views.findIndex(v=>v.jointKey===jointExercises[0].key):0;switchDocument(first);setTool(projectType==='rom'?'rom':projectType==='joint'?'joint':'select');queueAutosave(true);toast('New empty project created.');
+ updateModeUI();refreshROMSelections();const first=projectType==='rom'?firstEnabledROMIndex(false):projectType==='joint'?views.findIndex(v=>v.jointKey===jointExercises[0].key):projectType==='evaluation'?views.findIndex(v=>v.evalKey===evalSlotKey(0,evaluationCriteria[0].key)):0;switchDocument(first);setTool(projectType==='rom'?'rom':projectType==='joint'?'joint':'select');queueAutosave(true);toast('New empty project created.');
 });
 
 const annotationsDialog=$('annotationsDialog');
@@ -4274,7 +4352,55 @@ function createGalleryNode(v){
  actions.append(edit,remove);wrap.append(card,actions);
  return{wrap,card,image,placeholder,name,category,edit,lastSrc:undefined};
 }
+function renderEvaluationGallery(){
+ for(let plane=0;plane<2;plane++){
+  const host=$('galleryDocuments'+plane),fragment=document.createDocumentFragment(),grid=document.createElement('div');
+  grid.className='eval-slot-grid';
+  let saved=0;
+  for(const criterion of evaluationCriteria){
+   const v=evaluationViewFor(plane,criterion.key);if(!v)continue;
+   if(v.frameSrc)saved++;
+   const wrap=document.createElement('div');wrap.className='eval-slot';
+   const button=document.createElement('button');button.type='button';button.className='eval-slot-main';
+   button.classList.toggle('is-active',current()?.uid===v.uid);
+   button.setAttribute('aria-label',(v.frameSrc?'Edit ':'Add ')+viewNames[plane].toLowerCase()+' '+criterion.label+' frame');
+   button.setAttribute('aria-pressed',String(current()?.uid===v.uid));
+   const media=document.createElement('span');media.className='eval-slot-media';
+   if(v.frameSrc){
+    const im=document.createElement('img');im.src=privacyThumbnail(v);im.alt=criterion.label+' frame';media.appendChild(im);
+   }else{
+    const plus=document.createElement('span');plus.className='eval-slot-plus';plus.textContent=v.preview?'▶':'+';
+    const hint=document.createElement('small');hint.textContent=v.preview?'CAPTURE FRAME':'ADD FRAME';
+    media.append(plus,hint);
+   }
+   const footer=document.createElement('span');footer.className='eval-slot-footer';
+   const title=document.createElement('span');title.textContent=criterion.label;
+   const state=document.createElement('span');state.className='eval-slot-status';state.textContent=v.frameSrc?'✓':v.preview?'…':'';
+   footer.append(title,state);button.append(media,footer);
+   button.addEventListener('click',()=>openEvaluationSlot(plane,criterion.key));
+   wrap.appendChild(button);
+   if(v.frameSrc){
+    const edit=document.createElement('button');edit.type='button';edit.className='eval-slot-edit';
+    edit.innerHTML=pencilIcon;edit.title='Edit, replace or crop frame';edit.setAttribute('aria-label','Edit '+criterion.label+' frame');
+    edit.addEventListener('click',e=>{e.stopPropagation();openFrameEditMenu(v.uid,edit)});
+    wrap.appendChild(edit);
+   }
+   grid.appendChild(wrap);
+  }
+  fragment.appendChild(grid);host.replaceChildren(fragment);
+  $('galleryStatus'+plane).textContent=saved+' / '+evaluationCriteria.length;
+  $('galleryStatus'+plane).classList.toggle('is-ready',saved===evaluationCriteria.length);
+ }
+}
+function openEvaluationSlot(plane,key){
+ const v=evaluationViewFor(plane,key);if(!v)return;
+ switchDocument(views.indexOf(v));setTool(evaluationToolFor(v));
+ if(v.frameSrc||v.preview)return;
+ pendingNew={evalKey:v.evalKey};
+ $('galleryInput').accept='image/*,video/*';$('galleryInput').click();
+}
 function updateGallery(){
+ if(projectType==='evaluation'){renderEvaluationGallery();return}
  if(projectType==='rom'){renderROMGallery();return}
  if(projectType==='joint'){renderJointGallery();return}
  const ids=new Set(movementViews().filter(v=>v.frameSrc||v.preview).map(v=>v.uid));
@@ -4300,10 +4426,10 @@ function updateGallery(){
 function updateFrameProperties(){
  const v=current();$('frameProperties').classList.toggle('hidden',!v.frameSrc||v.preview);
  $('frameName').value=v.name||'';$('frameName').placeholder=v.frameLabel||'Frame name';
- $('frameCategory').value=frameCategories.includes(v.category)?v.category:'Other';
+ $('frameCategory').value=projectType==='evaluation'?(evaluationDefinition(v)?.category||'Other'):(frameCategories.includes(v.category)?v.category:'Other');
 }
 $('frameName').addEventListener('input',e=>{current().name=e.target.value.slice(0,75);updateGallery();queueAutosave()});
-$('frameCategory').addEventListener('change',e=>{current().category=e.target.value;updateGallery();queueAutosave()});
+$('frameCategory').addEventListener('change',e=>{if(projectType==='evaluation'){e.target.value=evaluationDefinition(current())?.category||'Other';return}current().category=e.target.value;updateGallery();queueAutosave()});
 function deleteCurrentPhoto(v=current()){
  const idx=views.indexOf(v);
  if(idx<0)return false;
@@ -4330,7 +4456,8 @@ function deleteCurrentPhoto(v=current()){
 }
 function deleteFrame(uid){
  const i=views.findIndex(v=>v.uid===uid);if(i<0)return;
- const v=views[i];if(!confirm('Delete this '+viewNames[v.plane].toLowerCase()+' '+v.category+' frame and all its annotations?'))return;
+ const v=views[i];if(v.evalKey){deleteCurrentPhoto(v);return}
+ if(!confirm('Delete this '+viewNames[v.plane].toLowerCase()+' '+v.category+' frame and all its annotations?'))return;
  disposeSource(v);views.splice(i,1);
  if(!views.some(x=>x.plane===v.plane))views.push(makeView(v.plane));
  if(!views.length)views=[makeView(0),makeView(1)];
@@ -4356,6 +4483,10 @@ $('galleryInput').addEventListener('change',e=>{
   const v=romViewFor(pendingNew.romKey);pendingNew=null;
   if(!v){toast('ROM measurement slot unavailable.');return}
   switchDocument(views.indexOf(v));
+ }else if(pendingNew?.evalKey){
+  const v=views.find(item=>item.evalKey===pendingNew.evalKey);pendingNew=null;
+  if(!v){toast('Evaluation slot unavailable.');return}
+  switchDocument(views.indexOf(v));setTool(evaluationToolFor(v));
  }else if(pendingNew){
   const {plane}=pendingNew;
   const num=views.filter(v=>v.plane===plane&&v.frameSrc).length+1;
