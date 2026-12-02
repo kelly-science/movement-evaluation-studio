@@ -883,7 +883,7 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
 .eval-slot-main:focus-visible,.eval-slot-edit:focus-visible{outline:2px solid #a8d6ff;outline-offset:2px}
 @media(max-width:750px){body.evaluation-mode .plane-gallery{display:block}body.evaluation-mode .eval-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.evaluation-mode .eval-slot-media{height:76px;min-height:76px}body.evaluation-mode .eval-slot-footer{padding:8px 7px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v59-exercise-evaluation-guided-slots">
+<meta name="kinetica-release" content="v60-mov-import-compatibility">
 </head>
 <body>
 <div class="device">
@@ -1000,7 +1000,7 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
       </div>
     </div>
     <div class="toolbar-a11y" aria-live="polite"><span id="sourceStatus">No frontal-plane frame yet.</span><span id="toolHint">Select an annotation.</span></div>
-    <input type="file" id="galleryInput" accept="image/*,video/*" hidden aria-label="Upload photo or video for the selected plane">
+    <input type="file" id="galleryInput" accept="image/*,video/*,.mov,.qt,.mp4,.m4v,.webm,.ogv,.ogg,.3gp,.3g2" hidden aria-label="Upload a photo or video including MOV files for the selected plane">
   </nav>
   <div class="toolbar-tooltip" id="toolbarTooltip" role="tooltip" hidden></div>
   <div id="mannequinMenu" class="mannequin-menu" role="menu" aria-label="Mannequin actions" hidden>
@@ -1581,7 +1581,7 @@ function renderROMGallery(){
    if(romSlotAnnotated(v)){const check=document.createElement('span');check.className='rom-slot-check';check.setAttribute('aria-label','Annotated');check.textContent='✓';media.appendChild(check)}
    const caption=document.createElement('span');caption.className='rom-slot-caption';caption.textContent=def.slot;
    b.append(media,caption);
-   b.addEventListener('click',()=>{const ix=views.indexOf(v);showROMPhonePage('editor',{index:ix});if(!v.frameSrc&&!v.preview){pendingNew={romKey:def.key};$('galleryInput').accept='image/*,video/*';$('galleryInput').click()}});
+   b.addEventListener('click',()=>{const ix=views.indexOf(v);showROMPhonePage('editor',{index:ix});if(!v.frameSrc&&!v.preview){pendingNew={romKey:def.key};$('galleryInput').accept=MEDIA_PICKER_ACCEPT;$('galleryInput').click()}});
    const wrap=document.createElement('div');wrap.className='rom-slot-wrap';wrap.appendChild(b);
    if(v.frameSrc&&!v.preview){
     const edit=document.createElement('button');edit.type='button';edit.className='rom-slot-edit';edit.title='Crop or replace this capture';edit.setAttribute('aria-label','Edit '+def.label);edit.textContent='✎';
@@ -1825,11 +1825,25 @@ function replaceFrame(v,src,label){
  v.cropBaseSrc=null;v.cropBounds=null;v.replacementApproved=false;
  addImageToView(v,src,label);return true;
 }
+// Some mobile/Desktop file providers expose QuickTime .mov as application/octet-stream
+// or an empty MIME type. Recognize known video extensions as a fallback; decoding is
+// still delegated to the platform's HTMLVideoElement (no network uploads/transcoding).
+const MEDIA_PICKER_ACCEPT='image/*,video/*,.mov,.qt,.mp4,.m4v,.webm,.ogv,.ogg,.3gp,.3g2';
+const mediaFileKind=file=>{
+ if(!file)return null;
+ const mime=String(file.type||'').toLowerCase();
+ const name=String(file.name||'');
+ if(mime.startsWith('image/'))return 'photo';
+ if(mime.startsWith('video/')||mime==='application/quicktime')return 'video';
+ if(/\.(?:mov|qt|mp4|m4v|webm|ogv|ogg|3gp|3g2)$/i.test(name))return 'video';
+ if(/\.(?:jpg|jpeg|png|gif|bmp|webp|heic|heif)$/i.test(name))return 'photo';
+ return null;
+};
 function loadMedia(file){
  if(!file)return;
  const v=current();
- const type=file.type.startsWith('image/')?'photo':file.type.startsWith('video/')?'video':null;
- if(!type){toast('Choose a photo or video.');return}
+ const type=mediaFileKind(file);
+ if(!type){toast('Unsupported file. Choose a photo, MOV, MP4, or WebM video.');return}
  if(!confirmFrameReplacement(v))return;
  const idx=active;
  if(v.frameSrc)v.replacementApproved=true;
@@ -1860,7 +1874,7 @@ function loadMedia(file){
   vid.onloadedmetadata=()=>{
    if(v.source?.video!==vid)return;
    if(!vid.videoWidth||!vid.videoHeight||!Number.isFinite(vid.duration)||vid.duration<=0){
-    toast('Could not read video duration. Use MP4/H.264.');v.replacementApproved=false;disposeSource(v);syncCanvas();updateUI();return;
+    toast('Video could not be read. MOV and MP4 are accepted, but the browser must support the codec. Try H.264 MP4.');v.replacementApproved=false;disposeSource(v);syncCanvas();updateUI();return;
    }
    v.source.duration=vid.duration;
    if(v===current()){syncCanvas();updateUI()}
@@ -1879,7 +1893,7 @@ function loadMedia(file){
    if(v.source?.video!==vid)return;
    v.replacementApproved=false;
    disposeSource(v); // restore the preserved original frame on decode failure
-   toast('Cannot decode this video. MP4/H.264 is recommended.');
+   toast('This video was selected but its codec is not supported by this browser. Try a H.264 MP4, or play MOV on Safari.');
    if(v===current()){syncCanvas();updateUI();draw()}
   };
   vid.src=url;vid.load();
@@ -1902,7 +1916,7 @@ function reopenCapturedFrame(index){
   v.preview=true;selected=-1;draft=null;romDraft=null;drag=null;
   syncCanvas();updateUI();draw();toast('Choose a new frame or keep your original annotations.');
  }else{
-  $('galleryInput').accept='image/*,video/*';$('galleryInput').click();
+  $('galleryInput').accept=MEDIA_PICKER_ACCEPT;$('galleryInput').click();
  }
 }
 // The gallery pencil owns frame editing. It no longer immediately opens the native file picker.
@@ -4397,7 +4411,7 @@ function openEvaluationSlot(plane,key){
  switchDocument(views.indexOf(v));setTool(evaluationToolFor(v));
  if(v.frameSrc||v.preview)return;
  pendingNew={evalKey:v.evalKey};
- $('galleryInput').accept='image/*,video/*';$('galleryInput').click();
+ $('galleryInput').accept=MEDIA_PICKER_ACCEPT;$('galleryInput').click();
 }
 function updateGallery(){
  if(projectType==='evaluation'){renderEvaluationGallery();return}
@@ -4466,7 +4480,7 @@ function deleteFrame(uid){
 let pendingNew=null;
 function addNewFrame(plane){
  pendingNew={plane};
- $('galleryInput').accept='image/*,video/*';
+ $('galleryInput').accept=MEDIA_PICKER_ACCEPT;
  $('galleryInput').click();
 }
 document.querySelectorAll('[data-gallery-add]').forEach(button=>
