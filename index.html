@@ -865,7 +865,8 @@ body.evaluation-mode #toolGrid [data-tool="rom"]{display:none!important}
 body.evaluation-mode[data-eval-tool="joint"] #toolGrid [data-tool="joint"],
 body.evaluation-mode[data-eval-tool="bone"] #toolGrid [data-tool="bone"],
 body.evaluation-mode[data-eval-tool="muscle"] #toolGrid [data-tool="muscle"],
-body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{display:grid!important}
+body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"],
+body.evaluation-mode[data-eval-tool="rom"] #toolGrid [data-tool="rom"]{display:grid!important}
 .eval-slot-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .eval-slot{width:100%;min-width:0;position:relative}
 .eval-slot-main{display:flex;flex-direction:column;width:100%;min-height:116px;padding:0;border:1.5px dashed #7c8999;border-radius:12px;background:#343d48;color:#e4edf6;overflow:hidden;text-align:left;transition:border-color .12s,background .12s}
@@ -884,6 +885,15 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
 @media(max-width:750px){body.evaluation-mode .plane-gallery{display:block}body.evaluation-mode .eval-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.evaluation-mode .eval-slot-media{height:76px;min-height:76px}body.evaluation-mode .eval-slot-footer{padding:8px 7px;font-size:10px}}
 
 /* Kinetica v61 — full-screen canvas editor and non-destructive magnification. */
+/* v63: optional muscle attachment callouts. */
+.muscle-attachment-fields{display:grid;gap:9px;padding:12px 0;border-top:1px solid #ffffff20;margin-top:10px}
+.muscle-attachment-fields.hidden{display:none!important}
+.muscle-attachment-fields .attachment-toggle{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal;font-size:12px;margin:0;color:#e1e9f0}
+.muscle-attachment-fields .attachment-toggle input{width:16px;height:16px;flex:none;accent-color:#83bce6}
+.muscle-attachment-fields input[type=text]{width:100%;min-width:0;padding:8px;border:1px solid #ffffff27;border-radius:7px;background:#242b33;color:#f2f7fb;font-size:12px}
+.muscle-attachment-fields input[hidden]{display:none!important}
+.muscle-attachment-fields .tactile{min-height:35px;width:100%;font-size:11px}
+.muscle-attachment-fields .skeleton-small-note{margin:0}
 /* v62: canvas controls share the original horizontal scrolling toolbar. */
 .kin-view-divider{margin-left:auto}
 .kin-view-controls{display:flex;align-items:center;gap:2px;flex:none}
@@ -921,7 +931,7 @@ body.kin-focus-active{overflow:hidden!important}
 }
 @media(max-width:450px){.kin-zoom-fit{height:31px;min-width:50px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v62-inline-zoom-layout-fix">
+<meta name="kinetica-release" content="v63-evaluation-rom-muscle-attachments">
 </head>
 <body>
 <div class="device">
@@ -1158,6 +1168,15 @@ body.kin-focus-active{overflow:hidden!important}
         </div>
       </div>
       <div class="style-row muscle-opacity-row hidden" id="muscleOpacityField"><div class="style-heading"><label for="muscleOpacity">MUSCLE OPACITY</label><output for="muscleOpacity" id="muscleOpacityValue">70%</output></div><input id="muscleOpacity" type="range" min="10" max="100" step="5" value="70"></div>
+      <div id="muscleAttachmentFields" class="muscle-attachment-fields hidden" aria-label="Muscle attachment labels">
+        <label>MUSCLE ATTACHMENTS</label>
+        <label class="attachment-toggle"><input type="checkbox" id="muscleOriginCheck"> Origin</label>
+        <input type="text" id="muscleOriginText" maxlength="90" placeholder="Origin location (optional)" aria-label="Origin location" hidden>
+        <label class="attachment-toggle"><input type="checkbox" id="muscleInsertionCheck"> Insertion</label>
+        <input type="text" id="muscleInsertionText" maxlength="90" placeholder="Insertion location (optional)" aria-label="Insertion location" hidden>
+        <button type="button" class="tactile" id="muscleSwapAttachments" hidden>Swap Origin / Insertion</button>
+        <p class="skeleton-small-note" id="muscleAttachmentHint">Enable optional labels at the two ends of a muscle.</p>
+      </div>
       <div id="strokeField" class="style-row"><div class="style-heading"><label for="strokeWidth">LINE THICKNESS</label><output for="strokeWidth" id="strokeWidthValue">5 px</output></div><input id="strokeWidth" type="range" min="1" max="12" step="0.5" value="5"></div>
       <div class="style-row"><label for="labelSize">LABEL SIZE</label><select id="labelSize" class="select-well"><option value="0.8">Small</option><option value="1" selected>Normal</option><option value="1.3">Large</option><option value="1.6">Extra large</option></select></div>
       <div class="label-anchor-actions hidden" id="labelAnchorActions"><button type="button" id="resetLabelPosition" class="tactile">Reset Label Position</button></div>
@@ -1377,7 +1396,8 @@ const evaluationCriteria=Object.freeze([
  {key:'joints',label:'Synovial Joints',category:'Joints',tool:'joint'},
  {key:'bones',label:'Bones',category:'Skeletal',tool:'bone'},
  {key:'muscles',label:'Muscles',category:'Muscles',tool:'muscle'},
- {key:'movement',label:'Movement Types',category:'Movement',tool:'arrow'}
+ {key:'movement',label:'Movement Types',category:'Movement',tool:'arrow'},
+ {key:'rom',label:'Range of Motion',category:'ROM',tool:'rom'}
 ]);
 const evalSlotKey=(plane,key)=>viewNames[plane].toLowerCase()+'-'+key;
 const evaluationDefinition=v=>evaluationCriteria.find(d=>v&&v.evalKey===evalSlotKey(v.plane,d.key));
@@ -1693,7 +1713,7 @@ function updateModeUI(){
  document.body.dataset.evalTool=projectType==='evaluation'?evaluationToolFor(current()):'';
  $('frameCategory').disabled=projectType==='evaluation';
  for(const opt of $('frameCategory').options){
-  const names=projectType==='evaluation'?{Joints:'Synovial Joints',Skeletal:'Bones',Movement:'Movement Types'}:{};
+  const names=projectType==='evaluation'?{Joints:'Synovial Joints',Skeletal:'Bones',Movement:'Movement Types',ROM:'Range of Motion'}:{};
   opt.textContent=names[opt.value]||opt.value;
  }
  syncROMPhonePage();
@@ -1814,8 +1834,25 @@ function suggestedArrowPath(movement){
 function initialArrowBend(path){return path==='arc'?.28:path==='curved'?.18:0;}
 
 const isSmart=a=>!!a&&['bone','muscle'].includes(a.type)&&a.shapeMode==='smart'&&Array.isArray(a.points)&&a.points.length===2&&a.points.every(Boolean);
+const muscleAttachmentDefaults={origin:false,insertion:false};
+const attachmentKinds=['origin','insertion'];
+const attachmentTitle=k=>k==='origin'?'Origin':'Insertion';
+const attachmentField=k=>k==='origin'?'muscleOrigin':'muscleInsertion';
 const inspectorNames={select:'SELECT ANNOTATION',joint:'SYNOVIAL JOINT',bone:'BONE SHAPE',muscle:'MUSCLE SHAPE',arrow:'MOVEMENT ARROW',text:'TEXT LABEL',rom:'RANGE OF MOTION',blur:'BLUR',skeleton:'WIREFRAME SKELETON',mannequin:'MANNEQUIN'};
 function inspectorType(){return current().annotations[selected]?.type||tool}
+function syncMuscleAttachmentFields(item,type){
+ $('muscleAttachmentFields').classList.toggle('hidden',type!=='muscle');
+ if(type!=='muscle')return;
+ const a=item?.type==='muscle'?item:null;
+ for(const k of attachmentKinds){
+  const field=attachmentField(k),enabled=a?!!a.attachments?.[k]?.enabled:muscleAttachmentDefaults[k];
+  $(field+'Check').checked=enabled;
+  $(field+'Text').hidden=!a||!enabled;
+  $(field+'Text').value=a?.attachments?.[k]?.text||'';
+ }
+ $('muscleSwapAttachments').hidden=!a||!attachmentKinds.some(k=>a.attachments?.[k]?.enabled);
+ $('muscleAttachmentHint').textContent=a?'Drag each label independently. Swap the ends if needed.':'Optional labels will be added to new muscle shapes.';
+}
 function populateInspector(){
  const item=current().annotations[selected],type=item?.type||tool;
  const mode=type==='select'?'none':type;
@@ -1824,6 +1861,7 @@ function populateInspector(){
  ['nameField','jointFields','arrowFields','styleFields','romFields','blurFields','skeletonFields'].forEach(i=>$(i).classList.toggle('hidden',i==='nameField'?(!item||mode==='none'||mode==='blur'||mode==='skeleton'||mode==='mannequin'):i==='styleFields'?(mode==='none'||mode==='blur'):(i==='jointFields'&&mode!=='joint'||i==='arrowFields'&&mode!=='arrow'||i==='romFields'&&mode!=='rom'||i==='blurFields'&&mode!=='blur'||i==='skeletonFields'&&!['skeleton','mannequin'].includes(mode))));
  $('smartShapeFields').classList.toggle('hidden',!['bone','muscle'].includes(type));
  $('muscleOpacityField').classList.toggle('hidden',type!=='muscle');
+ syncMuscleAttachmentFields(item,type);
  $('muscleOpacity').value=String(Math.round((item?.type==='muscle'?(item.opacity??.7):(toolStyles.muscle.opacity??.7))*100));
  $('muscleOpacityValue').textContent=$('muscleOpacity').value+'%';
  $('labelAnchorActions').classList.toggle('hidden',!item||!['joint','text','bone','muscle','arrow','rom'].includes(item.type));
@@ -2220,6 +2258,7 @@ function reframeAnnotation(a,oldRect,newRect){
  if(a.from)out.from=reframePoint(a.from,oldRect,newRect);
  if(a.to)out.to=reframePoint(a.to,oldRect,newRect);
  if(a.labelPosition)out.labelPosition=reframePoint(a.labelPosition,oldRect,newRect);
+ if(a.attachments)out.attachments=Object.fromEntries(Object.entries(a.attachments).map(([k,v])=>[k,{...v,...(v.position?{position:reframePoint(v.position,oldRect,newRect)}:{})}]));
  if(Array.isArray(a.points))out.points=a.points.map(p=>reframePoint(p,oldRect,newRect));
  if(isPoseAnnotation(a)&&a.landmarks){out.landmarks=Object.fromEntries(Object.entries(a.landmarks).map(([key,point])=>[key,reframePoint(point,oldRect,newRect)]));if(a.initialLandmarks)out.initialLandmarks=Object.fromEntries(Object.entries(a.initialLandmarks).map(([key,point])=>[key,reframePoint(point,oldRect,newRect)]))}
  return out;
@@ -2821,6 +2860,42 @@ function drawAnnotationCallout(c,a,w,h,scale){
  c.strokeStyle=a.color||'#b9ddff';c.lineWidth=1.7*scale;c.stroke();c.restore();
  textPill(c,info.label,pos.x*w,pos.y*h,a.color||'#f2f8ff',scale*(a.labelScale||1),w,h);
 }
+// Endpoints follow the muscle geometry; labels have independent normalized positions.
+function muscleAttachmentInfo(a,k,w,h,scale){
+ if(a.type!=='muscle'||!a.attachments?.[k]?.enabled||!a.points?.length)return null;
+ const first=(k==='origin')!==!!a.attachmentsSwapped;
+ const anchor=first?a.points[0]:a.points.at(-1);if(!anchor)return null;
+ const entry=a.attachments[k],text=attachmentTitle(k)+(entry.text?.trim()?' · '+entry.text.trim():'');
+ // Put the attachment below the endpoint, away from the normal muscle name.
+ const pos=entry.position||{x:clamp(anchor.x+(anchor.x>.60?-.18:.035),.01,.98),y:clamp(anchor.y+48*scale/h,.01,.99)};
+ return {anchor,pos,text};
+}
+function muscleAttachmentLayout(c,a,k,w,h,scale){
+ const info=muscleAttachmentInfo(a,k,w,h,scale);if(!info)return null;
+ const ls=scale*(a.labelScale||1),b=textPillLayout(c,info.text,info.pos.x*w,info.pos.y*h,ls,w,h);
+ return {...info,b,ls};
+}
+function drawMuscleAttachments(c,a,w,h,scale){
+ for(const k of attachmentKinds){
+  const info=muscleAttachmentLayout(c,a,k,w,h,scale);if(!info)continue;
+  const {anchor,pos,text,b,ls}=info,x=anchor.x*w,y=anchor.y*h;
+  const edge={x:clamp(x,b.left,b.left+b.width),y:clamp(y,b.top,b.top+b.height)};
+  c.save();c.strokeStyle=a.color||'#e8f2fb';c.lineWidth=Math.max(1.4,1.6*scale);
+  c.beginPath();c.moveTo(x,y);c.lineTo(edge.x,edge.y);c.stroke();
+  c.beginPath();c.arc(x,y,3.7*scale,0,Math.PI*2);c.fillStyle='#172735';c.fill();c.stroke();c.restore();
+  textPill(c,text,pos.x*w,pos.y*h,a.color||'#e8f2fb',ls,w,h);
+ }
+}
+function muscleAttachmentAt(p){
+ const r=canvas.getBoundingClientRect(),scale=Math.max(.75,Math.min(1.35,r.width/750)),x=p.x*r.width,y=p.y*r.height;
+ if(privacyMode&&privacyPreview)return null;
+ const items=current().annotations;
+ for(let index=items.length-1;index>=0;index--)for(const k of [...attachmentKinds].reverse()){
+  const info=muscleAttachmentLayout(ctx,items[index],k,r.width,r.height,scale);if(!info)continue;
+  const b=info.b;if(x>=b.left-3&&x<=b.left+b.width+3&&y>=b.top-3&&y<=b.top+b.height+3)return {index,k,pos:info.pos};
+ }
+ return null;
+}
 function hitTest(pos){
  const v=current(),r=canvas.getBoundingClientRect(),p={x:pos.x*r.width,y:pos.y*r.height};
  for(let k=v.annotations.length-1;k>=0;k--){
@@ -2852,7 +2927,7 @@ function hitTest(pos){
  }
  return -1;
 }
-function translate(a,dx,dy){const b=deepcopy(a);const move=p=>({x:clamp(p.x+dx),y:clamp(p.y+dy)});if(b.labelPosition)b.labelPosition=move(b.labelPosition);if(isPoseAnnotation(b)&&b.landmarks)b.landmarks=Object.fromEntries(Object.entries(b.landmarks).map(([k,p])=>[k,move(p)]));else if(b.points)b.points=b.points.map(p=>p?move(p):null);else if(b.type==='arrow'||b.type==='blur'){b.from=move(b.from);b.to=move(b.to)}else{const p=move({x:b.x,y:b.y});b.x=p.x;b.y=p.y}return b}
+function translate(a,dx,dy){const b=deepcopy(a);const move=p=>({x:clamp(p.x+dx),y:clamp(p.y+dy)});if(b.labelPosition)b.labelPosition=move(b.labelPosition);if(b.attachments)for(const v of Object.values(b.attachments)){if(v.position)v.position=move(v.position)}if(isPoseAnnotation(b)&&b.landmarks)b.landmarks=Object.fromEntries(Object.entries(b.landmarks).map(([k,p])=>[k,move(p)]));else if(b.points)b.points=b.points.map(p=>p?move(p):null);else if(b.type==='arrow'||b.type==='blur'){b.from=move(b.from);b.to=move(b.to)}else{const p=move({x:b.x,y:b.y});b.x=p.x;b.y=p.y}return b}
 function makeAnnotation(){
 const label=''; // Label is entered on the photo after the object is positioned.
 const style=toolStyles[tool]||toolStyles.text;
@@ -2863,7 +2938,7 @@ if(tool==='bone'||tool==='muscle'){
   base.shapeMode='smart';base.shapeFamily=cfg.family;base.shapeWidth=cfg.width;base.shapeBend=cfg.bend;
  }
  }
- if(tool==='muscle'){base.opacity=toolStyles.muscle.opacity??.7;/* Match existing muscle colors after the student types its name. */}
+ if(tool==='muscle'){base.opacity=toolStyles.muscle.opacity??.7;base.attachments=Object.fromEntries(attachmentKinds.map(k=>[k,{enabled:muscleAttachmentDefaults[k],text:''}]));/* Match existing muscle colors after the student types its name. */}
 if(tool==='arrow'){base.movement=$('movementType').value;base.label=base.movement;base.arrowPath=arrowSettings.path;base.arrowBend=arrowSettings.bend}
 if(tool==='rom'){base.label='ROM';base.points=[null,null,null];base.angleMode=romMode}
 if(tool==='blur'){base.label='Blur';base.color='#acd7ff';base.shape=blurShapeMode;base.blurStrength=blurStrengthMode}
@@ -3025,6 +3100,13 @@ function onDown(e){
   const handle=skeletonHandleAt(sk,p,canvas.getBoundingClientRect().width,canvas.getBoundingClientRect().height);
   if(handle){drag={kind:handle.kind.startsWith('mannequin-')?handle.kind:handle.kind==='scale'?'skeleton-scale':handle.kind==='joint'?'skeleton-joint':'move',index:selected,joint:handle.joint,from:p,original:deepcopy(sk),before};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';return}
  }
+ // Attachment labels have their own drag targets and do not move the muscle.
+ const attachment=muscleAttachmentAt(p);
+ if(attachment){
+  rememberCreationFields();chooseSelected(attachment.index);
+  drag={kind:'muscle-attachment',index:attachment.index,key:attachment.k,base:attachment.pos,from:p,original:deepcopy(v.annotations[attachment.index]),before};
+  canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';return;
+ }
  // Text boxes are independent grips, even when they overlap a smart-shape endpoint.
  const earlyLabel=labelAtPoint(p);
  if(earlyLabel>=0){
@@ -3117,7 +3199,7 @@ function onMove(e){
   }
   if(e.pointerType!=='touch'&&current().frameSrc&&!current().preview){
    const p=normalized(e);
-   canvas.style.cursor=(hitROMMarker(p)||hitTest(p)>=0)?'grab':'crosshair';
+   canvas.style.cursor=(muscleAttachmentAt(p)||hitROMMarker(p)||hitTest(p)>=0)?'grab':'crosshair';
   }
   return;
  }
@@ -3129,6 +3211,12 @@ function onMove(e){
  if(drag.kind==='move'){v.annotations[drag.index]=translate(drag.original,p.x-drag.from.x,p.y-drag.from.y)}else if(drag.kind==='label-move'){
   const base=annotationLabelInfo(drag.original,canvas.getBoundingClientRect().width,canvas.getBoundingClientRect().height)?.base;
   const q=drag.original.labelPosition||base;if(q){const updated=deepcopy(drag.original);updated.labelPosition={x:clamp(q.x+p.x-drag.from.x,.003,.995),y:clamp(q.y+p.y-drag.from.y,.003,.995)};v.annotations[drag.index]=updated}
+ }else if(drag.kind==='muscle-attachment'){
+  const updated=deepcopy(drag.original),r=canvas.getBoundingClientRect();
+  if(Math.hypot((p.x-drag.from.x)*r.width,(p.y-drag.from.y)*r.height)>=3){
+   updated.attachments[drag.key].position={x:clamp(drag.base.x+p.x-drag.from.x,.003,.995),y:clamp(drag.base.y+p.y-drag.from.y,.003,.995)};
+   v.annotations[drag.index]=updated;
+  }
  }else if(drag.kind==='skeleton-joint'){
   const sk=deepcopy(drag.original);sk.landmarks[drag.joint]={x:clamp(p.x,.005,.995),y:clamp(p.y,.005,.995)};sk.selectedJoint=drag.joint;v.annotations[drag.index]=sk;
  }else if(drag.kind==='skeleton-scale'){
@@ -3154,7 +3242,7 @@ function onUp(e){
  if(d.kind==='editlabel'){
   beginInlineLabel(d.index,d.before,{fresh:false});return;
  }
- if(d.kind==='move'||d.kind==='label-move'||d.kind==='rommove'||d.kind==='blur-resize'||d.kind==='smart-handle'||d.kind==='arrow-handle'||d.kind==='skeleton-joint'||d.kind==='skeleton-scale'||d.kind==='mannequin-head-size'||d.kind==='mannequin-neck-size')remember(d.before);
+ if(d.kind==='move'||d.kind==='label-move'||d.kind==='muscle-attachment'||d.kind==='rommove'||d.kind==='blur-resize'||d.kind==='smart-handle'||d.kind==='arrow-handle'||d.kind==='skeleton-joint'||d.kind==='skeleton-scale'||d.kind==='mannequin-head-size'||d.kind==='mannequin-neck-size')remember(d.before);
  else if(d.kind==='smart-create'){
   const a=draft;if(!a)return;
   const r=canvas.getBoundingClientRect(),q=a.points[1];
@@ -3200,7 +3288,7 @@ function onUp(e){
  updateUI();draw();
 }
 canvas.addEventListener('pointerdown',onDown);canvas.addEventListener('pointermove',onMove);canvas.addEventListener('pointerup',onUp);canvas.addEventListener('pointercancel',()=>{
- if(drag?.kind==='rommove'||drag?.kind==='move'||drag?.kind==='label-move'||drag?.kind==='blur-resize'||drag?.kind==='smart-handle'||drag?.kind==='arrow-handle'||drag?.kind==='skeleton-joint'||drag?.kind==='skeleton-scale'||drag?.kind==='mannequin-head-size'||drag?.kind==='mannequin-neck-size')current().annotations=deepcopy(drag.before);
+ if(drag?.kind==='muscle-attachment'||drag?.kind==='rommove'||drag?.kind==='move'||drag?.kind==='label-move'||drag?.kind==='blur-resize'||drag?.kind==='smart-handle'||drag?.kind==='arrow-handle'||drag?.kind==='skeleton-joint'||drag?.kind==='skeleton-scale'||drag?.kind==='mannequin-head-size'||drag?.kind==='mannequin-neck-size')current().annotations=deepcopy(drag.before);
  if(drag?.kind==='romdraft'&&romDraft)romDraft.points[drag.point]=null;
  draft=null;smartPending=null;drag=null;canvas.style.cursor='crosshair';populateInspector();updateUI();draw();
 });
@@ -3403,6 +3491,7 @@ if(a.type==='arrow'){
 if(a.type==='joint'){c.beginPath();c.arc(x(a),y(a),11*scale,0,2*Math.PI);c.fillStyle='#000c';c.fill();c.beginPath();c.arc(x(a),y(a),7*scale,0,2*Math.PI);c.strokeStyle=a.color;c.lineWidth=(a.strokeWidth||3)*scale;c.stroke();/* callout rendered below */}
 if(a.type==='text'){/* independent callout rendered below */}
 if(['joint','text','bone','muscle','arrow','rom'].includes(a.type))drawAnnotationCallout(c,a,w,h,scale);
+if(a.type==='muscle')drawMuscleAttachments(c,a,w,h,scale);
 if(isSelected&&a.type!=='bone'&&a.type!=='muscle'){const p=annotationAnchor(a);c.beginPath();c.arc(x(p),y(p),17*scale,0,2*Math.PI);c.strokeStyle='#ffffffad';c.lineWidth=1.5*scale;c.setLineDash([4*scale,4*scale]);c.stroke()}
 c.restore()}
 function privacyBackground(c,w,h){
@@ -3559,6 +3648,28 @@ for(const [id,field,event] of [['anatomyDrawMode','mode','change'],['anatomyShap
 }
 for(const id of ['anatomyShapeWidth','anatomyShapeBend'])$(id).addEventListener('pointerdown',()=>inspectorEditSession++);
 $('muscleOpacity').addEventListener('pointerdown',()=>inspectorEditSession++);
+for(const k of attachmentKinds){
+ const field=attachmentField(k);
+ $(field+'Check').addEventListener('change',()=>{
+  const a=current().annotations[selected],enabled=$(field+'Check').checked;
+  if(a?.type!=='muscle'){muscleAttachmentDefaults[k]=enabled;return;}
+  const before=deepcopy(current().annotations);a.attachments??={};a.attachments[k]??={text:''};a.attachments[k].enabled=enabled;
+  remember(before);syncMuscleAttachmentFields(a,'muscle');draw();
+ });
+ $(field+'Text').addEventListener('focus',()=>inspectorEditSession++);
+ $(field+'Text').addEventListener('input',()=>{
+  const a=current().annotations[selected];if(a?.type!=='muscle'||!a.attachments?.[k])return;
+  const before=deepcopy(current().annotations);a.attachments[k].text=$(field+'Text').value.slice(0,90);
+  remember(before,active,'attachment:'+a.id+':'+k+':'+inspectorEditSession);draw();
+ });
+}
+$('muscleSwapAttachments').addEventListener('click',()=>{
+ const a=current().annotations[selected];if(a?.type!=='muscle')return;
+ const before=deepcopy(current().annotations);a.attachmentsSwapped=!a.attachmentsSwapped;
+ // The text remains assigned to its anatomical role; reset label positions to the new endpoints.
+ for(const k of attachmentKinds)if(a.attachments?.[k])delete a.attachments[k].position;
+ remember(before);draw();
+});
 $('muscleOpacity').addEventListener('input',()=>{
  const value=Number($('muscleOpacity').value)/100;$('muscleOpacityValue').textContent=Math.round(value*100)+'%';
  const a=current().annotations[selected];if(a?.type==='muscle'){const before=deepcopy(current().annotations);a.opacity=value;remember(before,active,`muscle-opacity:${a.id}:${inspectorEditSession}`);draw()}
