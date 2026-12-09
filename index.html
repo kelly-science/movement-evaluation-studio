@@ -872,17 +872,19 @@ body.evaluation-mode[data-eval-tool="rom"] #toolGrid [data-tool="rom"]{display:g
 .eval-slot-main{display:flex;flex-direction:column;width:100%;min-height:116px;padding:0;border:1.5px dashed #7c8999;border-radius:12px;background:#343d48;color:#e4edf6;overflow:hidden;text-align:left;transition:border-color .12s,background .12s}
 .eval-slot-main:hover{border-color:#b6d4ee;background:#3c4957}
 .eval-slot-main.is-active{border:2px solid #a6caf3;background:#42546a;box-shadow:0 0 0 2px #85baf426}
-.eval-slot-media{min-height:77px;height:96px;width:100%;background:#1d252f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden}
+.eval-slot-media{position:relative;min-height:77px;height:96px;width:100%;background:#1d252f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden}
 .eval-slot-media img{display:block;max-width:100%;height:100%;object-fit:contain;width:100%}
 .eval-slot-plus{font-size:24px;font-weight:450;line-height:1;color:#cfe7fb}
 .eval-slot-media small{font-size:9px;color:#aabed2}
 .eval-slot-footer{min-height:41px;width:100%;padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:7px;background:#38424e;font-size:11px;font-weight:680;line-height:1.25}
 .eval-slot-footer span:first-child{min-width:0;overflow-wrap:anywhere}
 .eval-slot-status{font-size:9px;letter-spacing:.03em;white-space:nowrap;color:#b0c3d4;flex:none}
-.eval-slot-edit{position:absolute;top:6px;right:6px;z-index:2;min-height:29px;min-width:29px;border:1px solid #b5d6f389;border-radius:8px;background:#263b51e8;color:#f0f8ff;display:grid;place-items:center;padding:4px}
+.eval-slot-edit{position:absolute;top:4px;left:4px;z-index:2;min-height:29px;min-width:29px;border:1px solid #b5d6f389;border-radius:8px;background:#263b51e8;color:#f0f8ff;display:grid;place-items:center;padding:4px}
 .eval-slot-edit svg{width:17px;height:17px;pointer-events:none}
 .eval-slot-main:focus-visible,.eval-slot-edit:focus-visible{outline:2px solid #a8d6ff;outline-offset:2px}
 @media(max-width:750px){body.evaluation-mode .plane-gallery{display:block}body.evaluation-mode .eval-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.evaluation-mode .eval-slot-media{height:76px;min-height:76px}body.evaluation-mode .eval-slot-footer{padding:8px 7px;font-size:10px}}
+
+@media(max-width:600px){body.evaluation-mode .rom-slot-check{height:24px;width:24px;font-size:15px}}
 
 /* Kinetica v61 — full-screen canvas editor and non-destructive magnification. */
 /* v63: optional muscle attachment callouts. */
@@ -931,7 +933,7 @@ body.kin-focus-active{overflow:hidden!important}
 }
 @media(max-width:450px){.kin-zoom-fit{height:31px;min-width:50px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v63-evaluation-rom-muscle-attachments">
+<meta name="kinetica-release" content="v64-legacy-mode-completion">
 </head>
 <body>
 <div class="device">
@@ -942,7 +944,7 @@ body.kin-focus-active{overflow:hidden!important}
       <span class="document-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.8h8l4.7 4.7V21H6z"/><path d="M14 2.8V8h4.7M9 12h7M9 15.8h7"/></svg></span>
       <div class="document-titles">
         <label class="visually-hidden" for="exercise">Exercise project title</label>
-        <input id="exercise" class="document-title-input" type="text" value="Untitled Exercise" maxlength="90" spellcheck="false" autocomplete="off" aria-label="Project title; click to rename exercise" title="Click to rename this exercise" />
+        <input id="exercise" class="document-title-input" type="text" value="Exercise Evaluation" maxlength="90" spellcheck="false" autocomplete="off" aria-label="Project title; click to rename exercise" title="Click to rename this exercise" />
         <div class="document-subtitle">Kinetica Studio</div>
       </div>
     </div>
@@ -972,8 +974,8 @@ body.kin-focus-active{overflow:hidden!important}
           <div class="project-type-wrap" id="projectTypeWrap">
             <button type="button" class="menu-action project-type-trigger" id="projectTypeTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="projectTypeSubmenu">Project Type <span class="submenu-caret" aria-hidden="true">›</span></button>
             <div class="project-type-submenu" id="projectTypeSubmenu" role="group" aria-label="Choose project type" hidden>
-              <button type="button" class="menu-action" data-project-type="movement" role="menuitemradio" aria-checked="true">Movement Eval <span>✓</span></button>
-              <button type="button" class="menu-action" data-project-type="evaluation" role="menuitemradio" aria-checked="false">Exercise Evaluation <span> </span></button>
+              <!-- Legacy Movement Eval remains supported for restoring existing projects only. -->
+              <button type="button" class="menu-action" data-project-type="evaluation" role="menuitemradio" aria-checked="true">Exercise Evaluation <span>✓</span></button>
               <button type="button" class="menu-action" data-project-type="rom" role="menuitemradio" aria-checked="false">ROM Lab <span> </span></button>
               <button type="button" class="menu-action" data-project-type="joint" role="menuitemradio" aria-checked="false">Joint Actions <span> </span></button>
             </div>
@@ -1551,7 +1553,7 @@ const jointExercises=[
  {key:'joint-10',name:'Lunges',group:'Multi-joint exercises',video:'./joint-actions/exercise-10.mp4',poster:'./joint-actions/exercise-10.jpg',fps:25},
 ];
 const jointKeys=new Set(jointExercises.map(item=>item.key));
-let projectType='movement';
+let projectType='evaluation';
 let movementTitle='Untitled Exercise';
 let evaluationTitle='Exercise Evaluation';
 // ROM phones start in the full-width measurement gallery. This is presentation
@@ -1728,7 +1730,7 @@ function updateModeUI(){
  document.querySelector('#videoControls .frame-note').textContent=projectType==='joint'?'Step through the exercise clip to find the peak position. Exact steps follow the clip’s frame rate.':'Frame stepping is approximately ±1/120 second; the exact displayed frame depends on the video.';
 }
 function setProjectType(next,quiet=false){
- if(!['rom','movement','joint','evaluation'].includes(next)||next===projectType)return;
+ if(!['rom','joint','evaluation'].includes(next)||next===projectType)return; // Legacy projects may only be restored, not selected.
  if(projectType==='movement')movementTitle=$('exercise').value||'Untitled Exercise';
  if(projectType==='evaluation')evaluationTitle=$('exercise').value||'Exercise Evaluation';
  projectType=next;privacyPreview=false;romPhonePage='gallery';
@@ -4446,8 +4448,9 @@ function syncMenuActions(){
 }
 
 $('menuNew').addEventListener('click',()=>{
- closeMenus();const hasWork=views.some(v=>v.frameSrc||v.source||v.annotations.length)||$('exercise').value.trim()!=='Untitled Exercise'||$('student').value.trim();
+ closeMenus();const defaultTitle=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Untitled Exercise';const hasWork=views.some(v=>v.frameSrc||v.source||v.annotations.length)||$('exercise').value.trim()!==defaultTitle||$('student').value.trim();
  if(hasWork&&!confirm('Start a new project? The current project will be replaced in local autosave. Download a project backup first if you need to keep it.'))return;
+ if(projectType==='movement')projectType='evaluation'; // New projects never start in the retired workspace.
  privacyMode=false;privacyPreview=false;romPhonePage='gallery';if(history.state?.[ROM_HISTORY_KEY]==='editor'){try{history.replaceState({...history.state,[ROM_HISTORY_KEY]:'gallery'},'')}catch(e){}}views.forEach(disposeSource);views=[makeView(0),makeView(1)];setEnabledROMKeys();if(projectType==='rom')ensureROMDocuments();if(projectType==='joint')ensureJointDocuments();if(projectType==='evaluation')ensureEvaluationDocuments();
  $('exercise').value=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Untitled Exercise';movementTitle='Untitled Exercise';evaluationTitle='Exercise Evaluation';$('student').value='';updateDocumentTitle();
  undo=[];redo=[];selected=-1;draft=null;drag=null;romDraft=null;romReposition=false;
@@ -4667,6 +4670,7 @@ function renderEvaluationGallery(){
    const media=document.createElement('span');media.className='eval-slot-media';
    if(v.frameSrc){
     const im=document.createElement('img');im.src=privacyThumbnail(v);im.alt=criterion.label+' frame';media.appendChild(im);
+    const check=document.createElement('span');check.className='rom-slot-check';check.setAttribute('aria-label','Frame captured');check.textContent='✓';media.appendChild(check);
    }else{
     const plus=document.createElement('span');plus.className='eval-slot-plus';plus.textContent=v.preview?'▶':'+';
     const hint=document.createElement('small');hint.textContent=v.preview?'CAPTURE FRAME':'ADD FRAME';
@@ -4674,7 +4678,7 @@ function renderEvaluationGallery(){
    }
    const footer=document.createElement('span');footer.className='eval-slot-footer';
    const title=document.createElement('span');title.textContent=criterion.label;
-   const state=document.createElement('span');state.className='eval-slot-status';state.textContent=v.frameSrc?'✓':v.preview?'…':'';
+   const state=document.createElement('span');state.className='eval-slot-status';state.textContent=!v.frameSrc&&v.preview?'…':'';
    footer.append(title,state);button.append(media,footer);
    button.addEventListener('click',()=>openEvaluationSlot(plane,criterion.key));
    wrap.appendChild(button);
@@ -4873,9 +4877,10 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'})
    .catch(error=>console.warn('Kinetica Studio offline worker unavailable',error)));
 }
+ensureEvaluationDocuments();active=views.findIndex(v=>v.evalKey===evalSlotKey(0,evaluationCriteria[0].key));
 updateModeUI();updateDocumentTitle();updateGallery();requestAnimationFrame(updateStickyOffsets);
 
-renderPalette();setTool('select');switchDocument(0);restoreCached();})();
+renderPalette();setTool('select');switchDocument(active);restoreCached();})();
 </script>
 
 <script>
