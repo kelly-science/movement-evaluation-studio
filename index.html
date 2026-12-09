@@ -884,13 +884,18 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
 @media(max-width:750px){body.evaluation-mode .plane-gallery{display:block}body.evaluation-mode .eval-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.evaluation-mode .eval-slot-media{height:76px;min-height:76px}body.evaluation-mode .eval-slot-footer{padding:8px 7px;font-size:10px}}
 
 /* Kinetica v61 — full-screen canvas editor and non-destructive magnification. */
-.kin-view-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:none;padding:5px 10px 7px;border-top:1px solid #a6b8ca22;background:#37414b}
-.kin-zoom-fit{height:36px;min-width:58px;padding:0 7px;border:1px solid #71869966;border-radius:9px;background:#29333d;color:#e2f1fd;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* v62: canvas controls share the original horizontal scrolling toolbar. */
+.kin-view-divider{margin-left:auto}
+.kin-view-controls{display:flex;align-items:center;gap:2px;flex:none}
+.kin-zoom-fit{height:34px;min-width:58px;padding:0 7px;border:1px solid #71869966;border-radius:9px;background:#29333d;color:#e2f1fd;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kin-view-controls .toolbar-button{flex:none}
 #kinCanvasPan[aria-pressed="true"]{background:#416d93;color:#fff;border-color:#9bcfff}
 #kinCanvasFullscreen[aria-pressed="true"]{background:#416d93;color:#fff;border-color:#9bcfff}
 #stage.kin-zoomed{overflow:auto;overscroll-behavior:contain;justify-content:flex-start;align-items:flex-start;scrollbar-color:#8195a7 #19212a}
 .kin-canvas-surface{width:100%;min-height:100%;display:flex;align-items:center;justify-content:center;flex:none}
+/* The empty zoom surface must not compete with the placeholder for flex space. */
+#stage.empty-screen .kin-canvas-surface{display:none}
+#stage.empty-screen #empty{flex:0 1 auto;min-width:0;width:100%;max-width:390px;box-sizing:border-box}
 #stage.kin-zoomed .kin-canvas-surface{align-items:center;justify-content:center}
 #stage.kin-zoomed .picture-frame{flex:0 0 auto;max-width:none!important}
 #stage.kin-zoomed:not(.kin-focus-stage){max-height:min(64vh,640px);min-height:300px}
@@ -916,7 +921,7 @@ body.kin-focus-active{overflow:hidden!important}
 }
 @media(max-width:450px){.kin-zoom-fit{height:31px;min-width:50px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v61-fullscreen-zoom-canvas">
+<meta name="kinetica-release" content="v62-inline-zoom-layout-fix">
 </head>
 <body>
 <div class="device">
@@ -1031,8 +1036,7 @@ body.kin-focus-active{overflow:hidden!important}
         <button type="button" class="toolbar-button toolbar-danger" id="deleteBtn" title="Delete Selected Annotation" aria-label="Delete Selected Annotation" data-tooltip="Delete Selected Annotation" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 4h4M6 7l1 14h10l1-14M10 11v7M14 11v7"/></svg></button>
         <button type="button" class="toolbar-button toolbar-danger" id="clearBtn" title="Clear Current Plane" aria-label="Clear Current Plane" data-tooltip="Clear Current Plane" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M8 3h8M6 6l1 15h10l1-15M10 11l4 6M14 11l-4 6"/></svg></button>
       </div>
-    </div>
-      <span class="toolbar-divider" role="separator" aria-hidden="true"></span>
+      <span class="toolbar-divider kin-view-divider" role="separator" aria-hidden="true"></span>
       <div class="kin-view-controls" role="group" aria-label="Canvas view">
         <button type="button" id="kinZoomOut" class="toolbar-button" title="Zoom out" aria-label="Zoom out" data-tooltip="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M7.5 10.5h6M16 16l5 5"/></svg></button>
         <button type="button" id="kinZoomFit" class="kin-zoom-fit" title="Reset canvas zoom to fit" aria-label="Reset zoom to fit">100%</button>
@@ -1040,6 +1044,7 @@ body.kin-focus-active{overflow:hidden!important}
         <button type="button" id="kinCanvasPan" class="toolbar-button" title="Pan canvas (drag to move the view)" aria-label="Pan canvas" aria-pressed="false" data-tooltip="Pan canvas"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V6.3a1.3 1.3 0 0 1 2.6 0V10M10.6 9V5a1.3 1.3 0 0 1 2.6 0v5M13.2 9V6.4a1.3 1.3 0 0 1 2.6 0v5M15.8 10a1.3 1.3 0 0 1 2.6 0v5.5c0 4-2.3 6.5-6 6.5h-1.5a6 6 0 0 1-5.2-3L4 14.9a1.4 1.4 0 0 1 2.3-1.6L8 15"/></svg></button>
         <button type="button" id="kinCanvasFullscreen" class="toolbar-button" title="Full screen canvas editor" aria-label="Full screen canvas editor" aria-pressed="false" data-tooltip="Full screen canvas editor"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
       </div>
+    </div>
     <div class="toolbar-a11y" aria-live="polite"><span id="sourceStatus">No frontal-plane frame yet.</span><span id="toolHint">Select an annotation.</span></div>
     <input type="file" id="galleryInput" accept="image/*,video/*,.mov,.qt,.mp4,.m4v,.webm,.ogv,.ogg,.3gp,.3g2" hidden aria-label="Upload a photo or video including MOV files for the selected plane">
   </nav>
