@@ -882,8 +882,41 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
 .eval-slot-edit svg{width:17px;height:17px;pointer-events:none}
 .eval-slot-main:focus-visible,.eval-slot-edit:focus-visible{outline:2px solid #a8d6ff;outline-offset:2px}
 @media(max-width:750px){body.evaluation-mode .plane-gallery{display:block}body.evaluation-mode .eval-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.evaluation-mode .eval-slot-media{height:76px;min-height:76px}body.evaluation-mode .eval-slot-footer{padding:8px 7px;font-size:10px}}
+
+/* Kinetica v61 — full-screen canvas editor and non-destructive magnification. */
+.kin-view-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:none;padding:5px 10px 7px;border-top:1px solid #a6b8ca22;background:#37414b}
+.kin-zoom-fit{height:36px;min-width:58px;padding:0 7px;border:1px solid #71869966;border-radius:9px;background:#29333d;color:#e2f1fd;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kin-view-controls .toolbar-button{flex:none}
+#kinCanvasPan[aria-pressed="true"]{background:#416d93;color:#fff;border-color:#9bcfff}
+#kinCanvasFullscreen[aria-pressed="true"]{background:#416d93;color:#fff;border-color:#9bcfff}
+#stage.kin-zoomed{overflow:auto;overscroll-behavior:contain;justify-content:flex-start;align-items:flex-start;scrollbar-color:#8195a7 #19212a}
+.kin-canvas-surface{width:100%;min-height:100%;display:flex;align-items:center;justify-content:center;flex:none}
+#stage.kin-zoomed .kin-canvas-surface{align-items:center;justify-content:center}
+#stage.kin-zoomed .picture-frame{flex:0 0 auto;max-width:none!important}
+#stage.kin-zoomed:not(.kin-focus-stage){max-height:min(64vh,640px);min-height:300px}
+#canvas.kin-pan-cursor{cursor:grab!important;touch-action:none}
+#canvas.kin-pan-cursor:active{cursor:grabbing!important}
+body.kin-focus-active{overflow:hidden!important}
+#kinFocusShell{position:fixed;inset:0;z-index:2200;background:#252d37;color:#e8f0f6;display:flex;flex-direction:column;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#kinFocusShell[hidden]{display:none!important}
+#kinFocusShell .studio-toolbar{position:relative!important;top:auto!important;margin:0!important;width:100%;max-width:none;flex:none;z-index:1;box-shadow:0 1px 9px #0005}
+#kinFocusShell .toolbar-a11y{display:none}
+.kin-focus-workspace{display:flex;gap:0;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+#kinFocusShell #stage{min-width:0;min-height:0;max-height:none!important;flex:1 1 0;height:100%;overflow:auto;padding:14px;background:#10171f}
+#kinFocusShell #pictureFrame{width:min(100%,calc(78dvh * var(--aspect,1.7778)));max-width:100%}
+#kinFocusShell .right{display:block!important;flex:0 0 308px;width:308px;min-width:0;max-height:none;overflow:auto;background:#333b45;padding:14px 16px;border-left:1px solid #71889944;box-sizing:border-box}
+#kinFocusShell .kin-canvas-surface{min-height:100%}
+#kinFocusShell #stage.kin-zoomed{max-height:none!important}
+@media(max-width:790px){
+ #kinFocusShell .kin-focus-workspace{flex-direction:column}
+ #kinFocusShell #stage{flex:1 1 0;height:auto;padding:8px;min-height:0!important}
+ #kinFocusShell #pictureFrame{width:min(100%,calc(60dvh * var(--aspect,1.7778)))}
+ #kinFocusShell .right{display:block!important;flex:0 0 34dvh;width:100%;max-height:34dvh;border-top:1px solid #71889944;border-left:0;padding:10px 13px;overflow:auto}
+ #kinFocusShell .studio-toolbar-scroll{padding:8px}
+}
+@media(max-width:450px){.kin-zoom-fit{height:31px;min-width:50px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v60-mov-import-compatibility">
+<meta name="kinetica-release" content="v61-fullscreen-zoom-canvas">
 </head>
 <body>
 <div class="device">
@@ -999,6 +1032,14 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
         <button type="button" class="toolbar-button toolbar-danger" id="clearBtn" title="Clear Current Plane" aria-label="Clear Current Plane" data-tooltip="Clear Current Plane" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M8 3h8M6 6l1 15h10l1-15M10 11l4 6M14 11l-4 6"/></svg></button>
       </div>
     </div>
+      <span class="toolbar-divider" role="separator" aria-hidden="true"></span>
+      <div class="kin-view-controls" role="group" aria-label="Canvas view">
+        <button type="button" id="kinZoomOut" class="toolbar-button" title="Zoom out" aria-label="Zoom out" data-tooltip="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M7.5 10.5h6M16 16l5 5"/></svg></button>
+        <button type="button" id="kinZoomFit" class="kin-zoom-fit" title="Reset canvas zoom to fit" aria-label="Reset zoom to fit">100%</button>
+        <button type="button" id="kinZoomIn" class="toolbar-button" title="Zoom in" aria-label="Zoom in" data-tooltip="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M7.5 10.5h6M10.5 7.5v6M16 16l5 5"/></svg></button>
+        <button type="button" id="kinCanvasPan" class="toolbar-button" title="Pan canvas (drag to move the view)" aria-label="Pan canvas" aria-pressed="false" data-tooltip="Pan canvas"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V6.3a1.3 1.3 0 0 1 2.6 0V10M10.6 9V5a1.3 1.3 0 0 1 2.6 0v5M13.2 9V6.4a1.3 1.3 0 0 1 2.6 0v5M15.8 10a1.3 1.3 0 0 1 2.6 0v5.5c0 4-2.3 6.5-6 6.5h-1.5a6 6 0 0 1-5.2-3L4 14.9a1.4 1.4 0 0 1 2.3-1.6L8 15"/></svg></button>
+        <button type="button" id="kinCanvasFullscreen" class="toolbar-button" title="Full screen canvas editor" aria-label="Full screen canvas editor" aria-pressed="false" data-tooltip="Full screen canvas editor"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+      </div>
     <div class="toolbar-a11y" aria-live="polite"><span id="sourceStatus">No frontal-plane frame yet.</span><span id="toolHint">Select an annotation.</span></div>
     <input type="file" id="galleryInput" accept="image/*,video/*,.mov,.qt,.mp4,.m4v,.webm,.ogv,.ogg,.3gp,.3g2" hidden aria-label="Upload a photo or video including MOV files for the selected plane">
   </nav>
@@ -1199,6 +1240,131 @@ body.evaluation-mode[data-eval-tool="arrow"] #toolGrid [data-tool="arrow"]{displ
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id), canvas=$('canvas'),ctx=canvas.getContext('2d');
+
+// v61: display-only zoom, using the canvas' real layout dimensions so all
+// existing annotation hit tests, normalized coordinates, and exports remain intact.
+const kinStage=$('stage'),kinFrame=$('pictureFrame');
+const kinCanvasSurface=document.createElement('div');
+kinCanvasSurface.id='kinCanvasSurface';kinCanvasSurface.className='kin-canvas-surface';
+kinStage.insertBefore(kinCanvasSurface,kinFrame);kinCanvasSurface.appendChild(kinFrame);
+let kinZoom=1,kinZoomBase=0,kinPan=false,kinPanPointer=null,kinFocus=false,kinFocusShell=null;
+let kinStageBaseHeight=0;
+const kinClamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+function kinZoomUi(){
+ $('kinZoomFit').textContent=Math.round(kinZoom*100)+'%';
+ $('kinZoomOut').disabled=kinZoom<=1.001||!current()?.frameSrc;
+ $('kinZoomIn').disabled=kinZoom>=4.999||!current()?.frameSrc;
+ $('kinZoomFit').disabled=!current()?.frameSrc;
+ $('kinCanvasPan').disabled=!current()?.frameSrc;
+ $('kinCanvasPan').setAttribute('aria-pressed',String(kinPan));
+ canvas.classList.toggle('kin-pan-cursor',kinPan);
+ canvas.style.cursor=kinPan?'grab':'crosshair';
+ $('kinCanvasFullscreen').setAttribute('aria-pressed',String(kinFocus));
+ $('kinCanvasFullscreen').title=kinFocus?'Exit full screen editor':'Full screen canvas editor';
+ $('kinCanvasFullscreen').setAttribute('aria-label',kinFocus?'Exit full screen editor':'Full screen canvas editor');
+}
+function kinZoomReset(){
+ kinZoom=1;kinZoomBase=0;kinPanPointer=null;
+ kinStage.classList.remove('kin-zoomed');
+ kinCanvasSurface.style.width='';kinCanvasSurface.style.height='';
+ kinFrame.style.width='';kinFrame.style.maxWidth='';kinFrame.style.flex='';
+ kinStage.style.height='';kinStage.scrollLeft=0;kinStage.scrollTop=0;
+ kinZoomUi();
+}
+function kinZoomApply(next){
+ if(!visibleSource(current()))return;
+ next=kinClamp(Math.round(next*4)/4,1,5);
+ if(Math.abs(next-kinZoom)<.001)return;
+ const old=canvas.getBoundingClientRect(),stageRect=kinStage.getBoundingClientRect();
+ if(!old.width||!stageRect.width)return;
+ if(kinZoom===1){
+  kinZoomBase=old.width;
+  if(!kinFocus)kinStageBaseHeight=Math.max(300,kinStage.clientHeight);
+ }
+ const fx=kinClamp((stageRect.left+stageRect.width/2-old.left)/old.width,0,1);
+ const fy=kinClamp((stageRect.top+stageRect.height/2-old.top)/old.height,0,1);
+ kinZoom=next;
+ if(next===1){kinZoomReset();requestAnimationFrame(resizeCanvas);return}
+ kinStage.classList.add('kin-zoomed');
+ if(!kinFocus)kinStage.style.height=kinStageBaseHeight+'px';
+ const width=kinZoomBase*next,aspect=Number.parseFloat(getComputedStyle(kinFrame).getPropertyValue('--aspect'))||16/9;
+ const height=width/aspect;
+ kinFrame.style.width=width+'px';kinFrame.style.maxWidth='none';kinFrame.style.flex='0 0 auto';
+ kinCanvasSurface.style.width=Math.max(kinStage.clientWidth,width+28)+'px';
+ kinCanvasSurface.style.height=Math.max(kinStage.clientHeight,height+28)+'px';
+ requestAnimationFrame(()=>{
+  const frame=kinFrame.getBoundingClientRect(),stage=kinStage.getBoundingClientRect();
+  kinStage.scrollLeft+=(frame.left+frame.width*fx)-(stage.left+stage.width/2);
+  kinStage.scrollTop+=(frame.top+frame.height*fy)-(stage.top+stage.height/2);
+  resizeCanvas();
+ });
+ kinZoomUi();
+}
+function kinPanHandleDown(e){
+ if(!kinPan)return false;
+ if(e.button!==undefined&&e.button!==0)return true;
+ e.preventDefault();
+ kinPanPointer={id:e.pointerId,x:e.clientX,y:e.clientY,left:kinStage.scrollLeft,top:kinStage.scrollTop};
+ try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+ canvas.style.cursor='grabbing';return true;
+}
+function kinPanHandleMove(e){
+ if(!kinPan)return false;
+ if(kinPanPointer?.id===e.pointerId){
+  e.preventDefault();
+  kinStage.scrollLeft=kinPanPointer.left+kinPanPointer.x-e.clientX;
+  kinStage.scrollTop=kinPanPointer.top+kinPanPointer.y-e.clientY;
+ }
+ return true;
+}
+function kinPanHandleUp(e){
+ if(!kinPan)return false;
+ if(kinPanPointer?.id===e.pointerId)kinPanPointer=null;
+ canvas.style.cursor='grab';return true;
+}
+$('kinZoomOut').addEventListener('click',()=>kinZoomApply(kinZoom-.25));
+$('kinZoomIn').addEventListener('click',()=>kinZoomApply(kinZoom+.25));
+$('kinZoomFit').addEventListener('click',()=>{kinZoomReset();requestAnimationFrame(resizeCanvas)});
+$('kinCanvasPan').addEventListener('click',()=>{kinPan=!kinPan;kinPanPointer=null;kinZoomUi()});
+kinStage.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey)||!visibleSource(current()))return;e.preventDefault();kinZoomApply(kinZoom+(e.deltaY<0?.25:-.25))},{passive:false});
+// A CSS fullscreen workbench works in iOS Safari, where the Fullscreen API
+// cannot reliably fullscreen arbitrary app elements.
+function kinToggleFocus(){
+ if(kinFocus){
+  kinZoomReset();kinFocus=false;
+  for(const [el,anchor] of kinFocusShell._restore){anchor.parentNode.insertBefore(el,anchor);anchor.remove()}
+  kinFocusShell.remove();kinFocusShell=null;
+  document.body.classList.remove('kin-focus-active');
+  requestAnimationFrame(()=>{kinZoomReset();resizeCanvas()});
+ }else{
+  if(!visibleSource(current())){toast('Open or capture a frame to use the full screen editor.');return}
+  kinZoomReset();kinFocus=true;
+  const shell=document.createElement('section');shell.id='kinFocusShell';shell.setAttribute('role','region');shell.setAttribute('aria-label','Full screen canvas editor');
+  const workspace=document.createElement('div');workspace.className='kin-focus-workspace';
+  const restore=[];
+  const toolbar=$('studioToolbar');const toolbarAnchor=document.createComment('restore studio toolbar');
+  toolbar.parentNode.insertBefore(toolbarAnchor,toolbar);restore.push([toolbar,toolbarAnchor]);
+  shell.append(toolbar,workspace);
+  for(const el of [kinStage,document.querySelector('aside.right')]){
+   const parent=el.parentNode;
+   // Stage's original parent and position is recovered without cloning.
+   const placeholder=document.createComment('restore '+el.id);
+   parent.insertBefore(placeholder,el);
+   restore.push([el,placeholder]);workspace.appendChild(el);
+  }
+  // The toolbar needs the same restoration path as stage and inspector.
+  kinFocusShell=shell;kinFocusShell._restore=restore;
+  document.body.appendChild(shell);
+  document.body.classList.add('kin-focus-active');
+  requestAnimationFrame(()=>{kinZoomReset();resizeCanvas()});
+ }
+ kinZoomUi();
+}
+$('kinCanvasFullscreen').addEventListener('click',kinToggleFocus);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&kinFocus){e.preventDefault();kinToggleFocus()}},true);
+window.addEventListener('resize',()=>{if(kinFocus&&kinZoom!==1){kinZoomReset()}requestAnimationFrame(resizeCanvas)});
+queueMicrotask(kinZoomUi);
+
 const colors=['#fc8c86','#fac46d','#93da79','#68c8f0','#c5a0fb','#ee89c2','#86ded0','#f9a86a'];
 const viewNames=['FRONTAL','SAGITTAL'];
 const frameCategories=['ROM','Muscles','Skeletal','Joints','Movement','Other'];
@@ -2096,7 +2262,7 @@ function switchDocument(index){
  populateInspector();syncCanvas();updateFrameProperties();updateUI();draw();
 }
 function switchPlane(plane){if(projectType==='evaluation'){const v=evaluationViews().find(v=>v.plane===plane&&v.frameSrc)||evaluationViewFor(plane,evaluationCriteria[0].key);if(v){switchDocument(views.indexOf(v));setTool(evaluationToolFor(v))}return}const index=views.findIndex(v=>v.plane===plane&&v.frameSrc);const empty=views.findIndex(v=>v.plane===plane);switchDocument(index>=0?index:empty)}
-function syncCanvas(){const v=current(),source=visibleSource(v);$('empty').classList.toggle('hidden',!!source);$('pictureFrame').classList.toggle('hidden',!source);$('stage').classList.toggle('empty-screen',!source);const{w,h}=sourceSize(v);$('pictureFrame').style.setProperty('--aspect',String(w/h));requestAnimationFrame(resizeCanvas)}
+function syncCanvas(){if(typeof kinZoomReset==='function')kinZoomReset();const v=current(),source=visibleSource(v);$('empty').classList.toggle('hidden',!!source);$('pictureFrame').classList.toggle('hidden',!source);$('stage').classList.toggle('empty-screen',!source);const{w,h}=sourceSize(v);$('pictureFrame').style.setProperty('--aspect',String(w/h));requestAnimationFrame(resizeCanvas)}
 function resizeCanvas(){const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const dpr=Math.min(2,devicePixelRatio||1);const w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}positionInlineLabel();draw()}
 function normalized(e){const r=canvas.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height)}}
 function pointToCanvas(p,w,h){return{x:p.x*w,y:p.y*h}}
@@ -2832,6 +2998,7 @@ function labelAtPoint(pos){
  return -1;
 }
 function onDown(e){
+ if(kinPanHandleDown(e))return;
  const v=current();
  if(!v.frameSrc||v.preview){toast('Capture a photo or select USE THIS FRAME before annotating.');return}
  if(e.button!==undefined&&e.button!==0)return;
@@ -2938,6 +3105,7 @@ function onDown(e){
  }
 }
 function onMove(e){
+ if(kinPanHandleMove(e))return;
  if(!drag){
   if(smartPending&&draft&&tool==='arrow'&&e.pointerType!=='touch'){
    draft.to=normalized(e);draw();return;
@@ -2975,6 +3143,7 @@ function onMove(e){
  }else if(drag.kind==='blur-draw'&&draft){draft.to=p}
  else if(drag.kind==='rommove'){v.annotations[drag.index].points[drag.point]=p;updateROMInspector()}else if(drag.kind==='romdraft'){romDraft.points[drag.point]=p;updateROMInspector()}else if(draft){if(draft.type==='arrow')draft.to=p;else if(draft.points){const last=draft.points.at(-1);if(Math.hypot(last.x-p.x,last.y-p.y)>.0025)draft.points.push(p)}}draw()}
 function onUp(e){
+ if(kinPanHandleUp(e))return;
  if(!drag)return;
  const d=drag;drag=null;canvas.style.cursor='crosshair';
  if(d.kind==='editlabel'){
