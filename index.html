@@ -933,7 +933,7 @@ body.kin-focus-active{overflow:hidden!important}
 }
 @media(max-width:450px){.kin-zoom-fit{height:31px;min-width:50px;font-size:10px}}
 </style>
-<meta name="kinetica-release" content="v64-legacy-mode-completion">
+<meta name="kinetica-release" content="v65-bone-shape-presets">
 </head>
 <body>
 <div class="device">
@@ -1165,6 +1165,7 @@ body.kin-focus-active{overflow:hidden!important}
         <div id="smartShapeOptions">
           <label for="anatomyShapeFamily">SHAPE</label>
           <select class="select-well" id="anatomyShapeFamily"></select>
+          <div id="bonePresetControls" class="hidden" style="margin:8px 0"><label class="skeleton-check"><input type="checkbox" id="bonePresetMirror"> Mirror shape</label><p class="skeleton-small-note">Drag from proximal to distal (upper to lower for the coxal bone). Adjust endpoints, width and curvature to fit the photo. Simplified teaching outline.</p></div>
           <div class="style-row"><div class="style-heading"><label for="anatomyShapeWidth">SHAPE WIDTH</label><output for="anatomyShapeWidth" id="anatomyShapeWidthValue">10%</output></div><input id="anatomyShapeWidth" type="range" min="2" max="38" step="1" value="10"></div>
           <div class="style-row"><div class="style-heading"><label for="anatomyShapeBend">CURVATURE</label><output for="anatomyShapeBend" id="anatomyShapeBendValue">0%</output></div><input id="anatomyShapeBend" type="range" min="-25" max="25" step="1" value="0"></div>
         </div>
@@ -1823,7 +1824,10 @@ function rememberCreationFields(){
 
 const toolStyles={joint:{color:'#e7e4a0',width:3,labelScale:1},bone:{color:'#b9dbfa',width:4.4,labelScale:1},muscle:{color:colors[0],width:5.5,labelScale:1,opacity:.7},arrow:{color:'#fbc47a',width:4,labelScale:1},text:{color:'#ffffff',width:3,labelScale:1},rom:{color:'#b9ddff',width:4,labelScale:1},blur:{color:'#acd7ff',width:3,labelScale:1},skeleton:{color:'#96d6ff',width:3,labelScale:1},mannequin:{color:'#b2c6d6',width:3,labelScale:1}};
 const anatomyShapeDefaults={bone:{mode:'smart',family:'long',width:.082,bend:0},muscle:{mode:'smart',family:'fusiform',width:.14,bend:0}};
-const anatomyFamilies={bone:[['long','Long Bone'],['broad','Broad / Irregular']],muscle:[['fusiform','Fusiform'],['flat','Broad / Flat'],['fan','Fan-Shaped']]};
+const bonePresetWidths={coxal:.23,hand:.18,foot:.16};
+const isBonePreset=a=>a?.type==='bone'&&Object.hasOwn(bonePresetWidths,a.shapeFamily);
+let boneMirrorDefault=false;
+const anatomyFamilies={bone:[['long','Long Bone'],['broad','Broad / Irregular'],['coxal','Coxal Bone'],['hand','Hand Bones'],['foot','Foot Bones']],muscle:[['fusiform','Fusiform'],['flat','Broad / Flat'],['fan','Fan-Shaped']]};
 // Smart Movement Arrows: selectable geometric paths, with a draggable bend grip.
 // Legacy arrows without arrowPath keep the original straight-line rendering.
 const arrowSettings={path:'curved',bend:.18};
@@ -1889,6 +1893,8 @@ function populateInspector(){
   const families=anatomyFamilies[type],family=item?.shapeFamily||config.family;
   $('anatomyShapeFamily').replaceChildren(...families.map(([key,name])=>{const o=document.createElement('option');o.value=key;o.textContent=name;return o}));
   $('anatomyShapeFamily').value=family;
+  $('bonePresetControls').classList.toggle('hidden',type!=='bone'||!Object.hasOwn(bonePresetWidths,family));
+  $('bonePresetMirror').checked=!!(item?item.shapeMirror:boneMirrorDefault);
   $('anatomyShapeWidth').value=String(Math.round((item?.shapeWidth??config.width)*100));
   $('anatomyShapeBend').value=String(Math.round((item?.shapeBend??config.bend)*100));
   $('anatomyShapeWidthValue').textContent=$('anatomyShapeWidth').value+'%';
@@ -2324,6 +2330,7 @@ function anatomyGeometry(a,w,h){
  const bend=Number(a.shapeBend||0)*short;
  const center=t=>({x:p0.x+dx*t+n.x*bend*Math.sin(Math.PI*t),y:p0.y+dy*t+n.y*bend*Math.sin(Math.PI*t)});
  const profile=t=>{
+  if(isBonePreset(a))return 1;
   if(a.type==='bone')return a.shapeFamily==='broad'?.55+.45*Math.sin(Math.PI*t)**.7:.32+.55*(Math.abs(2*t-1)**2)+.13*Math.sin(Math.PI*t);
   if(a.shapeFamily==='flat')return Math.max(.045,Math.sin(Math.PI*t)**.4);
   if(a.shapeFamily==='fan')return Math.max(.045,Math.sin(Math.PI*t)**.65)*(.46+1.02*t);
@@ -2333,6 +2340,45 @@ function anatomyGeometry(a,w,h){
  const spine=t=>{const p=center(t),l=center(Math.max(0,t-.002)),r=center(Math.min(1,t+.002)),tx=r.x-l.x,ty=r.y-l.y,len=Math.hypot(tx,ty)||1;return{...p,nx:-ty/len,ny:tx/len}};
  const edge=(t,side)=>{const q=spine(t),width=halfWidth(t);return{x:q.x+q.nx*width*side,y:q.y+q.ny*width*side}};
  return{p0,p1,n,short,center,profile,halfWidth,spine,edge};
+}
+// Bone preset templates: longitudinal coordinate t, lateral coordinate u.
+// All pieces are mapped through the existing smart-shape spine and width.
+function bonePresetPaths(a,g){
+ const result=[],mirror=a.shapeMirror?-1:1;
+ const map=([u,t])=>{const q=g.spine(t),v=u*mirror*g.halfWidth(t);return {x:q.x+q.nx*v,y:q.y+q.ny*v}};
+ const rounded=(path,vertices,round=.22)=>{
+  const mid=(p,q,f)=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
+  vertices.forEach((p,i)=>{const prev=vertices[(i+vertices.length-1)%vertices.length],next=vertices[(i+1)%vertices.length];const s=map(mid(p,prev,round)),m=map(p),e=map(mid(p,next,round));if(!i)path.moveTo(s.x,s.y);else path.lineTo(s.x,s.y);path.quadraticCurveTo(m.x,m.y,e.x,e.y)});path.closePath();
+ };
+ const poly=(pts,round=.22)=>{const p=new Path2D();rounded(p,pts,round);result.push({p});return p};
+ const segment=(u0,t0,u1,t1,r0,r1)=>{
+  // Widths are lateral units; t positions include small joint spaces.
+  poly([[u0-r0,t0],[u0+r0,t0],[u0+r0*.63,t0+(t1-t0)*.32],[u1+r1*.62,t0+(t1-t0)*.69],[u1+r1,t1],[u1-r1,t1],[u1-r1*.62,t0+(t1-t0)*.69],[u0-r0*.63,t0+(t1-t0)*.32]],.28);
+ };
+ if(a.shapeFamily==='coxal'){
+  const p=new Path2D();
+  // Iliac crest and blade, greater sciatic notch, ischial and pubic rami.
+  rounded(p,[[-.91,.08],[-.48,.015],[.10,.025],[.62,.09],[.94,.22],[.70,.36],[.43,.42],[.67,.52],[.84,.65],[.77,.83],[.39,.95],[-.08,.99],[-.55,.94],[-.72,.82],[-.64,.67],[-.38,.57],[-.68,.47],[-.88,.33],[-.97,.17]],.25);
+  // Obturator foramen: a transparent opening, not an opaque overlay.
+  rounded(p,[[-.31,.64],[.15,.60],[.52,.69],[.40,.82],[.03,.88],[-.36,.83],[-.46,.73]],.35);
+  result.push({p,evenOdd:true});
+  const socket=new Path2D();rounded(socket,[[-.43,.43],[-.13,.39],[.19,.43],[.32,.50],[.13,.57],[-.23,.56],[-.44,.51]],.40);result.push({p:socket,detail:true});
+ }else if(a.shapeFamily==='hand'){
+  // Two rows of carpals; five metacarpals; 2 thumb and 3 finger phalanges.
+  for(let row=0;row<2;row++)for(let i=0;i<4;i++){const u=-.52+i*.33+(row?.04:0),t=.025+row*.075;poly([[u-.14,t],[u+.14,t+.005],[u+.13,t+.058],[u-.13,t+.063]],.28)}
+  const rays=[[-.48,.13,-.80,.36,[-.96,.48,-.99,.60]],[-.34,.18,-.55,.48,[-.61,.65,-.65,.78,-.66,.89]],[0,.18,-.10,.49,[-.11,.69,-.12,.84,-.13,1]],[.28,.18,.34,.48,[.37,.65,.40,.80,.42,.94]],[.53,.17,.72,.44,[.81,.58,.88,.69,.93,.80]]];
+  rays.forEach(([u,t,eu,et,ends],i)=>{const r=i===0?.13:.115;segment(u,t,eu,et,r,r*.90);let x=eu,y=et;for(let j=0;j<ends.length;j+=2){const xx=ends[j],yy=ends[j+1],f=.11;segment(x+(xx-x)*f,y+(yy-y)*f,xx,yy,r*(1-j*.06),r*(.82-j*.055));x=xx;y=yy;}});
+ }else if(a.shapeFamily==='foot'){
+  // Calcaneus, talus, navicular, cuboid and three cuneiforms.
+  poly([[-.43,.01],[.39,.02],[.56,.14],[.42,.23],[-.37,.24],[-.58,.13]],.35);
+  poly([[-.40,.25],[.28,.23],[.42,.34],[-.24,.38],[-.55,.33]],.28);
+  poly([[-.59,.39],[-.08,.36],[.03,.45],[-.50,.48]],.28);
+  poly([[.37,.25],[.69,.28],[.74,.46],[.39,.46],[.27,.36]],.25);
+  for(let i=0;i<3;i++){const u=-.64+i*.33;poly([[u-.14,.46],[u+.13,.44],[u+.15,.54],[u-.14,.55]],.22)}
+  const rays=[[-.65,.56,-.78,.75,[-.81,.87,-.83,1]],[-.30,.55,-.38,.76,[-.40,.85,-.41,.92,-.42,.98]],[.03,.54,.06,.73,[.07,.82,.08,.89,.09,.95]],[.37,.48,.49,.70,[.52,.78,.55,.84,.57,.90]],[.67,.47,.83,.65,[.88,.72,.92,.78,.95,.84]]];
+  rays.forEach(([u,t,eu,et,ends],i)=>{const r=i===0?.16:.105;segment(u,t,eu,et,r,r*.9);let x=eu,y=et;for(let j=0;j<ends.length;j+=2){const xx=ends[j],yy=ends[j+1],f=.15;segment(x+(xx-x)*f,y+(yy-y)*f,xx,yy,r*(.9-j*.065),r*(.76-j*.06));x=xx;y=yy;}});
+ }
+ return result;
 }
 function anatomyHandles(a,w,h){
  const g=anatomyGeometry(a,w,h);if(!g)return[];
@@ -2937,7 +2983,7 @@ const base={id:id(),type:tool,label,color:chosenColor||style.color,strokeWidth:N
 if(tool==='joint'){base.jointType=canonicalSynovialType($('jointType').value)}
 if(tool==='bone'||tool==='muscle'){
  const cfg=anatomyShapeDefaults[tool];if(cfg.mode==='smart'){
-  base.shapeMode='smart';base.shapeFamily=cfg.family;base.shapeWidth=cfg.width;base.shapeBend=cfg.bend;
+  base.shapeMode='smart';base.shapeFamily=cfg.family;base.shapeWidth=cfg.width;base.shapeBend=cfg.bend;if(tool==='bone'&&boneMirrorDefault)base.shapeMirror=true;
  }
  }
  if(tool==='muscle'){base.opacity=toolStyles.muscle.opacity??.7;base.attachments=Object.fromEntries(attachmentKinds.map(k=>[k,{enabled:muscleAttachmentDefaults[k],text:''}]));/* Match existing muscle colors after the student types its name. */}
@@ -3445,8 +3491,13 @@ if(a.type==='rom'){
 if(isSmart(a)){
  const g=anatomyGeometry(a,w,h);if(!g){c.restore();return}
  const N=36;const poly=[];
+ const preset=isBonePreset(a)?bonePresetPaths(a,g):null;
  for(let i=0;i<=N;i++)poly.push(g.edge(i/N,+1));
  for(let i=N;i>=0;i--)poly.push(g.edge(i/N,-1));
+ if(preset){
+  c.fillStyle=a.color;c.strokeStyle=a.color;c.lineWidth=Math.max(1,1.55*scale);
+  for(const shape of preset){if(!shape.detail){c.globalAlpha=.50;c.fill(shape.p,shape.evenOdd?'evenodd':'nonzero');}c.globalAlpha=shape.detail?.75:1;c.stroke(shape.p);}
+ }else{
  c.beginPath();poly.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();
  c.fillStyle=a.color;c.globalAlpha=a.type==='muscle'?(clamp(Number(a.opacity??.7),.1,1)*.6):.50;c.fill();c.globalAlpha=a.type==='muscle'?clamp(Number(a.opacity??.7),.1,1):1;
  c.strokeStyle=a.color;c.lineWidth=Math.max(1.7,2.25*scale);c.stroke();
@@ -3459,9 +3510,10 @@ if(isSmart(a)){
  }else{
   const z=g.center(.5);c.fillStyle='#ffffff19';c.beginPath();c.arc(z.x,z.y,g.halfWidth(.5)*.45,0,Math.PI*2);c.fill();
  }
+ }
  c.globalAlpha=1;
  if(isSelected){
-  c.strokeStyle='#ffffffa9';c.lineWidth=1.4*scale;c.setLineDash([5*scale,4*scale]);c.beginPath();poly.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.stroke();c.setLineDash([]);
+  c.strokeStyle='#ffffffa9';c.lineWidth=1.4*scale;c.setLineDash([5*scale,4*scale]);if(preset){for(const shape of preset)if(!shape.detail)c.stroke(shape.p);}else{c.beginPath();poly.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.stroke();}c.setLineDash([]);
   for(const handle of anatomyHandles(a,w,h)){
    const size=Math.max(5,6*scale);c.beginPath();c.arc(handle.point.x,handle.point.y,size+2,0,Math.PI*2);c.fillStyle='#172735';c.fill();
    c.strokeStyle='#fbfdff';c.lineWidth=1.5;c.stroke();c.beginPath();c.arc(handle.point.x,handle.point.y,size,0,Math.PI*2);
@@ -3633,8 +3685,9 @@ function updateAnatomyShapeControls(field){
    }
   }
  }else if(field==='family'){
-  cfg.family=$('anatomyShapeFamily').value;
-  if(isSmart(a)&&a.type===type)a.shapeFamily=cfg.family;
+  const previous=a?.shapeFamily||cfg.family;cfg.family=$('anatomyShapeFamily').value;
+  if(type==='bone'&&previous!==cfg.family){cfg.width=bonePresetWidths[cfg.family]??(Object.hasOwn(bonePresetWidths,previous)?.082:cfg.width);}
+  if(isSmart(a)&&a.type===type){a.shapeFamily=cfg.family;if(type==='bone'&&previous!==cfg.family)a.shapeWidth=cfg.width;}
  }else if(field==='width'){
   cfg.width=Number($('anatomyShapeWidth').value)/100;
   if(isSmart(a)&&a.type===type)a.shapeWidth=cfg.width;
@@ -3648,6 +3701,7 @@ function updateAnatomyShapeControls(field){
 for(const [id,field,event] of [['anatomyDrawMode','mode','change'],['anatomyShapeFamily','family','change'],['anatomyShapeWidth','width','input'],['anatomyShapeBend','bend','input']]){
  $(id).addEventListener(event,()=>updateAnatomyShapeControls(field));
 }
+$('bonePresetMirror').addEventListener('change',()=>{const a=current().annotations[selected];boneMirrorDefault=$('bonePresetMirror').checked;if(isSmart(a)&&isBonePreset(a)){const before=deepcopy(current().annotations);a.shapeMirror=boneMirrorDefault;remember(before);draw();}});
 for(const id of ['anatomyShapeWidth','anatomyShapeBend'])$(id).addEventListener('pointerdown',()=>inspectorEditSession++);
 $('muscleOpacity').addEventListener('pointerdown',()=>inspectorEditSession++);
 for(const k of attachmentKinds){
