@@ -932,8 +932,51 @@ body.kin-focus-active{overflow:hidden!important}
  #kinFocusShell .studio-toolbar-scroll{padding:8px}
 }
 @media(max-width:450px){.kin-zoom-fit{height:31px;min-width:50px;font-size:10px}}
+
+/* v66 — Exercise Evaluation: independently scrolling workspace panes. */
+body.evaluation-mode .plane-gallery{overflow-anchor:none;overscroll-behavior-y:contain;scrollbar-color:#74869a #272f38}
+@media(min-width:751px) and (min-height:480px){
+ body.evaluation-mode:not(.kin-focus-active){overflow:hidden}
+ body.evaluation-mode:not(.kin-focus-active) > .device{height:100vh;height:100dvh;min-height:0;padding-bottom:12px;display:flex;flex-direction:column}
+ body.evaluation-mode:not(.kin-focus-active) > .device > :is(.document-header,.menu-bar,.studio-toolbar){flex:none}
+ body.evaluation-mode:not(.kin-focus-active) .workbench{flex:1 1 0;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > :is(.plane-gallery,.center,.right){position:relative;top:auto;min-height:0;min-width:0;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#74869a #272f38;scrollbar-gutter:stable}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > .plane-gallery{padding-right:7px}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > .right{padding-right:5px}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > .center{display:flex;flex-direction:column}
+ body.evaluation-mode:not(.kin-focus-active) .center > .bezel{flex:1 1 auto;min-height:178px;display:flex;flex-direction:column}
+ body.evaluation-mode:not(.kin-focus-active) .center .oled{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+ body.evaluation-mode:not(.kin-focus-active) .center .screen-head{flex:none}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage{flex:1 1 auto;min-height:124px;max-height:none;container-type:size}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage:not(.kin-zoomed) .kin-canvas-surface{height:100%;min-height:0}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage:not(.kin-zoomed) .picture-frame{width:min(100%,calc(100cqh * var(--aspect,1.7778)))}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage.empty-screen{overflow:auto}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage.empty-screen #empty{margin:auto;padding:16px;flex-shrink:0}
+ body.evaluation-mode:not(.kin-focus-active) .center > :is(.frame-properties,.screen-bottom){flex:none}
+}
+/* Preserve a three-pane editor at Chromebook and tablet landscape widths. */
+@media(min-width:751px) and (max-width:1060px) and (min-height:480px){
+ body.evaluation-mode:not(.kin-focus-active) .workbench{grid-template-columns:155px minmax(0,1fr) 215px;gap:12px}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > .plane-gallery{grid-column:1;grid-row:1}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > .center{grid-column:2;grid-row:1}
+ body.evaluation-mode:not(.kin-focus-active) .workbench > .right{grid-column:3;grid-row:1}
+ body.evaluation-mode:not(.kin-focus-active) .right .tool-fields{display:block}
+}
+/* Compact rails keep the working canvas usable on smaller tablets. */
+@media(min-width:751px) and (max-width:999px) and (min-height:480px){
+ body.evaluation-mode:not(.kin-focus-active) .workbench{grid-template-columns:132px minmax(0,1fr) 194px;gap:10px}
+ body.evaluation-mode:not(.kin-focus-active) .eval-slot-footer{padding:8px 7px}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage.empty-screen #empty{padding:9px}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage.empty-screen .empty-symbol{font-size:25px}
+ body.evaluation-mode:not(.kin-focus-active) .center #stage.empty-screen h3{margin:3px 0}
+}
+/* Phones and very short viewports keep the vertically stacked page usable. */
+@media(max-width:750px), (max-height:479px){
+ body.evaluation-mode:not(.kin-focus-active) .plane-gallery{position:relative;top:auto;max-height:42vh;max-height:42dvh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+}
+
 </style>
-<meta name="kinetica-release" content="v65-bone-shape-presets">
+<meta name="kinetica-release" content="v66-pinned-workspace">
 </head>
 <body>
 <div class="device">
@@ -2141,9 +2184,9 @@ let editMenuTargetId=null;
 function closeFrameEditMenu(){editMenuTargetId=null;$('frameEditMenu').classList.add('hidden')}
 function openFrameEditMenu(uid,button){
  const idx=views.findIndex(v=>v.uid===uid);if(idx<0)return;
+ const rect=button.getBoundingClientRect();
  switchDocument(idx);editMenuTargetId=uid;
  const v=views[idx],menu=$('frameEditMenu');
- const rect=button.getBoundingClientRect();
  menu.classList.remove('hidden');
  menu.style.left=Math.max(8,Math.min(window.innerWidth-menu.offsetWidth-8,rect.right+9))+'px';
  const y=rect.top;
@@ -2167,6 +2210,7 @@ $('deleteFramePhotoOption').addEventListener('click',()=>{
 document.addEventListener('pointerdown',e=>{
  if(!$('frameEditMenu').classList.contains('hidden')&&!e.target.closest('#frameEditMenu')&&!e.target.closest('.gallery-edit'))closeFrameEditMenu();
 });
+document.querySelector('.plane-gallery').addEventListener('scroll',()=>{if(projectType==='evaluation'&&!$('frameEditMenu').classList.contains('hidden'))closeFrameEditMenu()},{passive:true});
 // The base image and rectangle are saved with each document. Crop re-edits use the original still.
 const FULL_CROP={x:0,y:0,w:1,h:1};
 let cropDocumentId=null,cropImage=null,cropRect=null,cropInteraction=null;
@@ -4709,6 +4753,7 @@ function createGalleryNode(v){
  return{wrap,card,image,placeholder,name,category,edit,lastSrc:undefined};
 }
 function renderEvaluationGallery(){
+ const rail=document.querySelector('.plane-gallery');const railScroll=rail.scrollTop;
  for(let plane=0;plane<2;plane++){
   const host=$('galleryDocuments'+plane),fragment=document.createDocumentFragment(),grid=document.createElement('div');
   grid.className='eval-slot-grid';
@@ -4748,6 +4793,7 @@ function renderEvaluationGallery(){
   $('galleryStatus'+plane).textContent=saved+' / '+evaluationCriteria.length;
   $('galleryStatus'+plane).classList.toggle('is-ready',saved===evaluationCriteria.length);
  }
+ rail.scrollTop=railScroll;
 }
 function openEvaluationSlot(plane,key){
  const v=evaluationViewFor(plane,key);if(!v)return;
