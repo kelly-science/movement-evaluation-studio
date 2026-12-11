@@ -975,8 +975,17 @@ body.evaluation-mode .plane-gallery{overflow-anchor:none;overscroll-behavior-y:c
  body.evaluation-mode:not(.kin-focus-active) .plane-gallery{position:relative;top:auto;max-height:42vh;max-height:42dvh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 }
 
+/* v67: independent local recovery and project-file status. */
+.kin-save-indicators{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0;max-width:220px}
+.document-student .kin-save-indicators .local-save-status{margin:0;min-height:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.25}
+.document-student .kin-file-status{color:#b8d3b4}.document-student .kin-file-status::before{background:#89bc8a}
+.document-student .kin-file-status.error{color:#ffc7b8}.document-student .kin-file-status.error::before{background:#ed9d8e}
+.kin-save-toggle{display:inline-block;width:27px;height:15px;border-radius:20px;background:#5c6975;position:relative;flex:none;margin-left:8px;vertical-align:middle}
+.kin-save-toggle::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;background:#edf3f9;border-radius:50%;transition:transform .15s}
+#menuAutoFile[aria-checked="true"] .kin-save-toggle{background:#458766}#menuAutoFile[aria-checked="true"] .kin-save-toggle::after{transform:translateX(12px)}
+@media(max-width:750px){.kin-save-indicators{max-width:160px;align-items:flex-start}.document-student .kin-save-indicators .local-save-status{font-size:9px}}
 </style>
-<meta name="kinetica-release" content="v66-pinned-workspace">
+<meta name="kinetica-release" content="v67-native-project-saving">
 </head>
 <body>
 <div class="device">
@@ -998,7 +1007,7 @@ body.evaluation-mode .plane-gallery{overflow-anchor:none;overscroll-behavior-y:c
       </div>
     </div>
     <div class="document-student">
-      <span class="local-save-status" id="localSaveStatus" role="status" aria-live="polite">Checking local storage…</span>
+      <div class="kin-save-indicators"><span class="local-save-status" id="localSaveStatus" role="status" aria-live="polite">Checking local storage…</span><span class="local-save-status kin-file-status" id="projectFileStatus" role="status" aria-live="polite">No project file</span></div>
       <label for="student">Student</label>
       <input id="student" type="text" placeholder="Student name" autocomplete="off" aria-label="Student name for export" />
     </div>
@@ -1009,9 +1018,12 @@ body.evaluation-mode .plane-gallery{overflow-anchor:none;overscroll-behavior-y:c
         <button type="button" class="menu-trigger" id="fileMenuButton" aria-expanded="false" aria-haspopup="true" aria-controls="fileMenu">File</button>
         <div class="menu-dropdown" id="fileMenu" role="group" aria-label="File actions" hidden>
           <button type="button" class="menu-action" id="menuNew">New Project</button>
-          <button type="button" class="menu-action" id="menuOpenProject">Open Project…</button>
-          <button type="button" class="menu-action" id="menuSaveLocal">Save <span class="menu-shortcut">⌘/Ctrl S</span></button>
-          <button type="button" class="menu-action" id="menuSaveProject">Backup Project</button>
+          <button type="button" class="menu-action" id="menuOpenProject">Open Project…</button><button type="button" class="menu-action" id="menuOpenCopy">Open Project File (Import)…</button>
+          <button type="button" class="menu-action" id="menuSaveLocal">Save Project <span class="menu-shortcut">⌘/Ctrl S</span></button>
+          <button type="button" class="menu-action" id="menuSaveAs">Save Project As…</button>
+          <button type="button" class="menu-action" id="menuBackupLocation" title="Choose the editable project file for automatic saving; includes original photos">Set Backup Location…</button>
+          <button type="button" class="menu-action" id="menuAutoFile" role="menuitemcheckbox" aria-checked="false">Automatic File Backup <span id="autoFileMark" class="kin-save-toggle" aria-hidden="true"></span></button>
+          <button type="button" class="menu-action" id="menuSaveProject">Download Project Backup…</button>
           <button type="button" class="menu-action" id="menuOfflineAccess">Make Available Offline…</button>
           <div class="menu-separator" role="separator"></div>
           <div class="project-type-wrap" id="projectTypeWrap">
@@ -1245,7 +1257,7 @@ body.evaluation-mode .plane-gallery{overflow-anchor:none;overscroll-behavior-y:c
   </div>
   <p class="dialog-description">Use Command on Mac, or Ctrl on Windows and Chromebooks.</p>
   <div class="shortcuts-list">
-    <div><span>Save project locally</span><kbd>⌘ / Ctrl + S</kbd></div>
+    <div><span>Save project</span><kbd>⌘ / Ctrl + S</kbd></div>
     <div><span>Undo</span><kbd>⌘ / Ctrl + Z</kbd></div>
     <div><span>Redo</span><kbd>⌘ / Ctrl + Shift + Z</kbd></div>
     <div><span>Finish naming annotation</span><kbd>Enter</kbd></div>
@@ -1294,7 +1306,7 @@ body.evaluation-mode .plane-gallery{overflow-anchor:none;overscroll-behavior-y:c
   </div>
 </dialog>
 
-<input type="file" id="projectInput" accept=".json,.movement.json,application/json" hidden>
+<input type="file" id="projectInput" accept=".kinetica,.json,.movement.json,application/json" hidden>
 </div>
 <div id="videoDecodePool" aria-hidden="true"></div>
 
@@ -3980,7 +3992,7 @@ function hydrateProject(d){
   v.frameLabel=String(src.frameLabel||'Captured frame');
   if(typeof src.cropBaseSrc==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(src.cropBaseSrc))v.cropBaseSrc=src.cropBaseSrc;
   if(src.cropBounds&&[src.cropBounds.x,src.cropBounds.y,src.cropBounds.w,src.cropBounds.h].every(Number.isFinite))v.cropBounds={...src.cropBounds};
-  if(src.frameSrc&&/^data:image\/(jpeg|png|webp);base64,/i.test(src.frameSrc))addImageToView(v,src.frameSrc,v.frameLabel);
+  if(src.frameSrc&&/^data:image\/(jpeg|png|webp);base64,/i.test(src.frameSrc)){v.frameSrc=src.frameSrc;addImageToView(v,src.frameSrc,v.frameLabel);}
   return v;
  });
  for(let plane=0;plane<2;plane++)if(!views.some(v=>v.plane===plane&&!v.romKey&&!v.jointKey&&!v.evalKey))views.push(makeView(plane));
@@ -3990,7 +4002,19 @@ function hydrateProject(d){
  selected=-1;undo=[];redo=[];draft=null;drag=null;romDraft=null;
  const wanted=views.findIndex(v=>v.uid===d.activeId);const fallback=projectType==='rom'?firstEnabledROMIndex(true):projectType==='joint'?views.findIndex(v=>v.jointKey===jointExercises[0].key):projectType==='evaluation'?views.findIndex(v=>v.evalKey===evalSlotKey(0,evaluationCriteria[0].key)):views.findIndex(v=>!v.romKey&&!v.jointKey&&!v.evalKey);const wantedAllowed=wanted>=0&&(projectType==='rom'?!!views[wanted].romKey&&isROMEnabled(views[wanted].romKey):projectType==='joint'?!!views[wanted].jointKey:projectType==='evaluation'?!!evaluationDefinition(views[wanted]):!views[wanted].romKey&&!views[wanted].jointKey&&!views[wanted].evalKey);switchDocument(wantedAllowed?wanted:fallback>=0?fallback:0);setTool(projectType==='rom'?'rom':projectType==='joint'?'joint':'select');
 }
-function openProject(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!confirm('Open project and replace the current work? Your current project is autosaved locally, but please download a backup first if needed.'))return;hydrateProject(d);queueAutosave(true);toast('Project restored with '+views.filter(v=>v.frameSrc).length+' frame(s).')}catch(e){console.error(e);toast('Could not open project: '+e.message)}};r.onerror=()=>toast('File could not be read');r.readAsText(file)}
+async function openProject(file,handle=null){
+ if(!file)return;
+ try{
+  const d=JSON.parse(await file.text());
+  if(d?.schema!=='movement-evaluation-studio'||![1,2].includes(d.version)||!Array.isArray(d.views)||d.views.some(v=>!v||typeof v!=='object'))throw Error('Not a Kinetica project');
+  if(!confirm('Open project and replace the current work? Save a project backup first if you need to keep your current work.'))return;
+  const signature=handle?await projectFileSignature(file):null;
+  detachProjectFile();hydrateProject(d);
+  if(handle){projectBinding={handle,signature,auto:false};projectSavedText=JSON.stringify(serializeProject());fileStatus('Opened · '+handle.name);}
+  syncFileMenu();await flushAutosave();toast('Project restored with '+views.filter(v=>v.frameSrc).length+' frame(s).');
+ }catch(e){console.error(e);toast('Could not open project: '+e.message)}
+}
+
 
 
 // Kinetica v53 — offline PDF writer: JPEG-encoded canvas pages are embedded
@@ -4546,8 +4570,9 @@ function syncMenuActions(){
 }
 
 $('menuNew').addEventListener('click',()=>{
- closeMenus();const defaultTitle=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Untitled Exercise';const hasWork=views.some(v=>v.frameSrc||v.source||v.annotations.length)||$('exercise').value.trim()!==defaultTitle||$('student').value.trim();
+ closeMenus();if(projectFileBusy||!projectStartupReady){toast('Finish the current file operation first.');return}const defaultTitle=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Untitled Exercise';const hasWork=views.some(v=>v.frameSrc||v.source||v.annotations.length)||$('exercise').value.trim()!==defaultTitle||$('student').value.trim();
  if(hasWork&&!confirm('Start a new project? The current project will be replaced in local autosave. Download a project backup first if you need to keep it.'))return;
+ detachProjectFile();
  if(projectType==='movement')projectType='evaluation'; // New projects never start in the retired workspace.
  privacyMode=false;privacyPreview=false;romPhonePage='gallery';if(history.state?.[ROM_HISTORY_KEY]==='editor'){try{history.replaceState({...history.state,[ROM_HISTORY_KEY]:'gallery'},'')}catch(e){}}views.forEach(disposeSource);views=[makeView(0),makeView(1)];setEnabledROMKeys();if(projectType==='rom')ensureROMDocuments();if(projectType==='joint')ensureJointDocuments();if(projectType==='evaluation')ensureEvaluationDocuments();
  $('exercise').value=projectType==='rom'?'ROM Lab':projectType==='joint'?'Joint Actions':projectType==='evaluation'?'Exercise Evaluation':'Untitled Exercise';movementTitle='Untitled Exercise';evaluationTitle='Exercise Evaluation';$('student').value='';updateDocumentTitle();
@@ -4634,10 +4659,14 @@ $('blurStrength').addEventListener('input',()=>{
 });
 $('undoBtn').onclick=undoAction;$('redoBtn').onclick=redoAction;$('deleteBtn').onclick=removeSelected;$('clearBtn').onclick=clearPlane;
 // File menu actions run directly, with no duplicate project buttons in the workspace.
-$('menuOpenProject').onclick=()=>{closeMenus();$('projectInput').click()};
-$('menuSaveLocal').onclick=()=>{closeMenus();saveNow()};
+$('menuOpenProject').onclick=()=>{closeMenus();openNativeProject()};
+$('menuOpenCopy').onclick=()=>{closeMenus();if(fileOperationReady())$('projectInput').click()};
+$('menuSaveLocal').onclick=()=>{closeMenus();saveNativeProject()};
+$('menuSaveAs').onclick=()=>{closeMenus();saveNativeProject({as:true})};
+$('menuBackupLocation').onclick=()=>{closeMenus();saveNativeProject({as:true,auto:true})};
+$('menuAutoFile').onclick=()=>{closeMenus();toggleAutomaticFileBackup()};
 $('menuSaveProject').onclick=()=>{closeMenus();saveProject()};
-$('projectInput').onchange=e=>{openProject(e.target.files?.[0]);e.target.value=''};
+$('projectInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||projectFileBusy||!projectStartupReady)return;projectFileBusy=true;try{await openProject(file)}finally{projectFileBusy=false}};
 $('menuExportPlane').onclick=()=>{closeMenus();openSaveCenterForImages(true)};
 // Complete submission opens from the PDF / Image format submenu above.
 
@@ -4645,7 +4674,7 @@ const stage=$('stage');stage.addEventListener('dragover',e=>{e.preventDefault();
 window.addEventListener('keydown',e=>{
  const command=(e.ctrlKey||e.metaKey)&&!e.altKey;
  if(command&&e.key.toLowerCase()==='s'){
-   e.preventDefault();closeMenus();saveNow();return;
+   e.preventDefault();closeMenus();saveNativeProject({as:e.shiftKey});return;
  }
  if(e.key==='Escape'&&!$('mannequinMenu').hidden){closeMannequinMenu();return}
  if(e.key==='Escape'&&menuButtons.some(b=>b.getAttribute('aria-expanded')==='true')){closeMenus();return}
@@ -4932,13 +4961,15 @@ function flushAutosave(){
    const next=cacheSlot==='A'?'B':'A';
    try{
      const record={key:next,savedAt:Date.now(),payload:serializeProject()};
-     await writeSnapshot(record);cacheSlot=next;
+     if(projectBinding)record.fileBinding={...projectBinding};
+     try{await writeSnapshot(record)}catch(e){if(!record.fileBinding)throw e;delete record.fileBinding;await writeSnapshot(record);fileStatus('File linked for this session only',true)}
+     cacheSlot=next;
      statusSave('Saved locally · '+new Date(record.savedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
      return true;
    }catch(e){
      console.error('Kinetica Studio save failed',e);
      statusSave('Local save failed · download a backup',true);
-     toast('Local save failed. Use File → Download Project Backup.');
+     toast('Local save failed. Use File → Save Project As or Download Project Backup.');
      return false;
    }
  });
@@ -4962,6 +4993,7 @@ async function restoreCached(){
   let restored=false;
   for(const record of records){try{if(record.payload?.schema!=='movement-evaluation-studio'||record.payload.version!==2)continue;
    autosaveReady=false;hydrateProject(record.payload);cacheSlot=record.key;restored=true;
+   if(record.fileBinding?.handle?.kind==='file'){projectBinding=record.fileBinding;fileStatus('File linked · '+projectBinding.handle.name);syncFileMenu();}
    statusSave('Restored local work · '+new Date(record.savedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));break;
   }catch(e){console.warn('Could not restore snapshot',record.key,e)}}
   if(!restored)statusSave('New project · local autosave ready');
@@ -4969,7 +5001,109 @@ async function restoreCached(){
   if(!restored)queueAutosave(true);
   if(navigator.storage?.persist){navigator.storage.persist().catch(()=>{});}
  }catch(e){autosaveReady=false;statusSave('Local cache unavailable · save project backups',true);console.warn(e)}
+ finally{projectStartupReady=true;syncFileMenu();if(projectBinding)checkRestoredFile();}
 }
+
+// v67 — local-first project files. No Google API, account access or cloud upload.
+// A binding belongs to the current editable project and is stored with its recovery snapshot.
+let projectBinding=null,projectSavedText=null,projectFileBusy=false,projectStartupReady=false;
+let projectFileBlocked=false;
+const projectTypes=[{description:'Kinetica project',accept:{'application/json':['.kinetica','.json']}}];
+function fileStatus(message,error=false){const el=$('projectFileStatus');el.textContent=message;el.title=message;el.classList.toggle('error',error)}
+function syncFileMenu(){ $('menuAutoFile').setAttribute('aria-checked',String(!!projectBinding?.auto));$('menuAutoFile').title=projectBinding?.auto?'Writes the linked project file every minute when changed':'Enable automatic writes to a selected project file'; }
+function detachProjectFile(){projectBinding=null;projectSavedText=null;projectFileBlocked=false;fileStatus('No project file');syncFileMenu()}
+function projectFileName(){return safeName()+'.kinetica'}
+async function projectFileSignature(file){
+ // Compare actual bytes to protect against external edits even when size is unchanged.
+ if(globalThis.crypto?.subtle){const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return 'sha256:'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}
+ return 'stat:'+file.size+':'+file.lastModified;
+}
+function fileOperationReady(){if(!projectStartupReady||projectFileBusy){toast('Finish the current file operation first.');return false}return true}
+function downloadEditableProject(){
+ const blob=new Blob([JSON.stringify(serializeProject())],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=projectFileName();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ if(!projectBinding)fileStatus('Download requested · check Files');toast('Project download requested. Move it to Google Drive in Files if needed.');
+}
+async function openNativeProject(){
+ if(!fileOperationReady())return;
+ if(typeof window.showOpenFilePicker!=='function'){$('projectInput').click();return}
+ projectFileBusy=true;
+ try{const [handle]=await window.showOpenFilePicker({types:projectTypes,multiple:false});if(handle)await openProject(await handle.getFile(),handle)}
+ catch(e){if(e.name!=='AbortError'){console.warn(e);toast('Native Open unavailable. Use File → Open Project File (Import).')}}
+ finally{projectFileBusy=false}
+}
+async function verifyLinkedFile(binding){
+ const file=await binding.handle.getFile();
+ if(await projectFileSignature(file)!==binding.signature){const e=Error('The project file changed outside Kinetica. Use Save Project As to keep a separate copy.');e.name='ProjectConflict';throw e}
+}
+async function writeLinkedProject(binding,text,{newDestination=false}={}){
+ const work=async()=>{
+  if(!newDestination)await verifyLinkedFile(binding);
+  const writer=await binding.handle.createWritable();
+  try{await writer.write(new Blob([text],{type:'application/json'}));await writer.close()}
+  catch(e){try{await writer.abort()}catch{}throw e}
+  const written=await binding.handle.getFile();const signature=await projectFileSignature(written);
+  // Check the committed bytes when SHA-256 is available; do not claim success for a concurrent replacement.
+  if(signature.startsWith('sha256:')){const expected=await projectFileSignature(new Blob([text]));if(signature!==expected)throw Object.assign(Error('File contents changed during save. Use Save Project As.'),{name:'ProjectConflict'})}
+  binding.signature=signature;
+ };
+ if(navigator.locks?.request)await navigator.locks.request('kinetica-project-file-write',work);else await work();
+}
+async function saveNativeProject({as=false,auto=false,automatic=false}={}){
+ if(automatic){if(!projectStartupReady||projectFileBusy||projectFileBlocked||!projectBinding?.auto||inlineLabel||drag||draft||romDraft)return}
+ else if(!fileOperationReady())return;
+ if(!automatic&&inlineLabel&&!finishInlineLabel('save'))return;
+ projectFileBusy=true;let fileChanged=false;
+ try{
+  let binding=projectBinding;const choose=as||!binding;
+  if(choose){
+   if(typeof window.showSaveFilePicker!=='function'){
+    if(auto){fileStatus('Automatic file backup unavailable',true);toast('This browser has no native save picker. Use Save Project As to download a copy.');return}
+    downloadEditableProject();return;
+   }
+   // Call the picker directly from the user gesture, before any await on storage or conversion.
+   const handle=await window.showSaveFilePicker({suggestedName:projectFileName(),types:projectTypes});
+   if(!handle)return;
+   binding={handle,signature:null,auto:auto||!!projectBinding?.auto};
+  }else{
+   // Manual Save can ask for renewed permission; timer backups never prompt.
+   const permission=automatic?await binding.handle.queryPermission({mode:'readwrite'}):await binding.handle.requestPermission({mode:'readwrite'});
+   if(permission!=='granted'){projectFileBlocked=true;fileStatus('File access needed · Save Project',true);if(!automatic)toast('File permission not granted. Use Save Project As or Download Project Backup.');return}
+  }
+  const text=JSON.stringify(serializeProject());
+  if(automatic&&text===projectSavedText)return;
+  fileStatus('Saving project file…');
+  await writeLinkedProject(binding,text,{newDestination:choose});
+  projectBinding=binding;projectSavedText=text;projectFileBlocked=false;fileChanged=true;syncFileMenu();
+  fileStatus('File saved · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));$('projectFileStatus').title='Saved '+binding.handle.name+' to the selected file. Cloud sync is managed by your device.';
+  if(!automatic)toast('Saved '+binding.handle.name+' to the selected location.');
+ }catch(e){
+  if(e.name!=='AbortError'){console.warn(e);projectFileBlocked=true;fileStatus(e.name==='ProjectConflict'?'File changed · Save As required':'File save failed · Save Project As',true);if(!automatic)toast(e.name==='ProjectConflict'?e.message:'File save failed. Try Save Project As or Download Project Backup.');}
+ }finally{projectFileBusy=false;if(!automatic||fileChanged)await flushAutosave()}
+}
+async function toggleAutomaticFileBackup(){
+ if(!fileOperationReady())return;
+ if(!projectBinding){await saveNativeProject({as:true,auto:true});return}
+ if(projectBinding.auto){projectBinding.auto=false;syncFileMenu();await flushAutosave();toast('Automatic file backup off. Local autosave remains active.');return}
+ projectFileBusy=true;
+ try{
+  const permission=await projectBinding.handle.requestPermission({mode:'readwrite'});
+  if(permission!=='granted'){fileStatus('File access needed · Save Project',true);return}
+  await verifyLinkedFile(projectBinding);projectBinding.auto=true;projectFileBlocked=false;syncFileMenu();toast('Automatic file backup enabled: once per minute when changed.');
+ }catch(e){projectFileBlocked=true;fileStatus('File access or contents changed · Save As',true);toast('Choose a new file with Set Backup Location.');}
+ finally{projectFileBusy=false;await flushAutosave()}
+}
+async function checkRestoredFile(){
+ const binding=projectBinding;if(!binding)return;
+ try{
+  if(await binding.handle.queryPermission({mode:'readwrite'})!=='granted'){if(binding===projectBinding){projectFileBlocked=true;fileStatus('File access needed · Save Project',true)}return}
+  await verifyLinkedFile(binding);if(binding!==projectBinding)return;
+  fileStatus('File linked · '+binding.handle.name);
+  // Only mark unchanged if the current recovered state exactly matches the file.
+  const text=JSON.stringify(serializeProject());if(binding.signature.startsWith('sha256:')&&await projectFileSignature(new Blob([text]))===binding.signature&&binding===projectBinding)projectSavedText=text;
+ }catch(e){if(binding===projectBinding){projectFileBlocked=true;fileStatus('File changed or unavailable · Save As',true)}}
+}
+setInterval(()=>{if(document.visibilityState==='visible')saveNativeProject({automatic:true})},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAutosave()});
 window.addEventListener('pagehide',()=>flushAutosave());
 // Register the offline shell when served from GitHub Pages or another secure origin.
